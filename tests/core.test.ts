@@ -63,7 +63,7 @@ test("Lanczos3 resize matches Rust image crate byte-for-byte", async () => {
   const target = await readImage("assets/target256.png");
   const weights = await readImage("assets/weights256.png");
   expect(sha(resizeLanczos3(target, 128, 128).data)).toBe(
-    "5a406ede55e4a305a3689b2cf706a986d0a6d22ace3512d09e2109d23963b7d3",
+    "5dd7ab94fc03dca27d79dd4ea0f7299da9ba9d312c5e64b8a383a4c68cb21d36",
   );
   expect(sha(resizeLanczos3(weights, 128, 128).data)).toBe(
     "f416dfee1335109bdfd4f399527f02f9c431bdefd682ce573ac9bcb6e5df6383",
@@ -77,7 +77,7 @@ test("crop + Lanczos3 scaling matches Rust imageops", async () => {
   );
   const target = await readImage("assets/target256.png");
   expect(sha(applyCropScale(target, { x: -0.75, y: 0.6, scale: 2.3 }, 128).data)).toBe(
-    "831031bcb5ec480cd2236eb35bb1b32d3af972e7b6b75d8f9e28547b0e07da24",
+    "9208a29a1d8000b4a0e2e0463e0cea177ea04dbcb3403ae11db9941125b07af8",
   );
 });
 
@@ -133,7 +133,7 @@ test("genetic algorithm matches Rust reference assignments", async () => {
   );
   expect(done).not.toBeNull();
   expect(sha(JSON.stringify(done))).toBe(
-    "dcecb412c8043ae98decb5da6d45cd6df9c391c275f7ea695017fa23c19717ac",
+    "41b62efb9573b5c0140bd772e1ffa3ed056353ed389c6b33f9ac1b3f16551888",
   );
 });
 
@@ -159,7 +159,7 @@ test("optimal algorithm matches Rust reference assignments", async () => {
   );
   expect(done).not.toBeNull();
   expect(sha(JSON.stringify(done))).toBe(
-    "ccf054428eb9e5a3007aff1f07aa30292d1e3f516fb2f9bb71fb93b3af856593",
+    "5f655dd8bfe5ec547aeef1756d6a6d451f3cb6e388a5760638937e1d74620902",
   );
 });
 
@@ -185,7 +185,7 @@ test("morph simulation matches Rust f32 positions bit-for-bit", async () => {
     out[i * 2 + 1] = p.y;
   });
   expect(sha(new Uint8Array(out.buffer))).toBe(
-    "b7df8b3068da42dcd0eedbabb2e850838738c92f1a2404c93910e2fb572d98a0",
+    "e049036b0b1f10995c92632fd2ad3da8b3584a404f6468c55a9b317570e8cea8",
   );
 });
 

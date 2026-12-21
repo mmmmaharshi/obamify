@@ -1,6 +1,6 @@
 [(try it here)](https://obamify.com/)
 # obamify
-revolutionary new technology that turns any image into obama
+revolutionary new technology that turns any image into modi
 
 ![example](example.gif)
 
