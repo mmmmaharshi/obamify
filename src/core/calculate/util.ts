@@ -38,7 +38,7 @@ export function getDefaultAssets(): DefaultAssets {
 export function defaultGenerationSettings(id: string, name: string): GenerationSettings {
   return {
     name,
-    proximity_importance: 13,
+    proximity_importance: 4,
     algorithm: "genetic",
     id,
     sidelen: 256,
