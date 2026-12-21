@@ -1,3 +1,4 @@
+import type { RgbImage } from "../core/png.ts";
 import type { SeedColor, SeedPos } from "./morph_sim.ts";
 
 const VERT_FULLSCREEN = `#version 300 es
@@ -100,6 +101,9 @@ precision highp float;
 precision highp int;
 uniform highp sampler2D ids;
 uniform highp sampler2D color_tex;
+uniform highp sampler2D photo_tex;
+uniform vec2 size;
+uniform float photo_mix;
 out vec4 out_color;
 
 uint decode_id(vec4 rgba) {
@@ -119,7 +123,9 @@ void main() {
     ivec2 c = ivec2(int(id % 1024u), int(id / 1024u));
     rgba = texelFetch(color_tex, c, 0);
   }
-  out_color = rgba;
+  vec2 uv = (vec2(gid) + 0.5) / size;
+  vec4 photo = texture(photo_tex, uv);
+  out_color = mix(rgba, photo, photo_mix);
 }`;
 
 const FRAG_BLIT = `#version 300 es
@@ -191,6 +197,7 @@ export class Renderer {
   private color!: Target;
   private seedTex: WebGLTexture | null = null;
   private colorLookupTex: WebGLTexture | null = null;
+  private photoTex: WebGLTexture | null = null;
   private splatProg: WebGLProgram;
   private jfaProg: WebGLProgram;
   private shadeProg: WebGLProgram;
@@ -329,6 +336,45 @@ export class Renderer {
     gl.bindTexture(gl.TEXTURE_2D, null);
   }
 
+  setPhoto(img: RgbImage | null): void {
+    const gl = this.gl;
+    if (!img) {
+      if (this.photoTex) gl.deleteTexture(this.photoTex);
+      this.photoTex = null;
+      return;
+    }
+    if (!this.photoTex) this.photoTex = gl.createTexture()!;
+    const rgba = new Uint8Array(img.width * img.height * 4);
+    for (let i = 0; i < img.width * img.height; i++) {
+      rgba[i * 4] = img.data[i * 3];
+      rgba[i * 4 + 1] = img.data[i * 3 + 1];
+      rgba[i * 4 + 2] = img.data[i * 3 + 2];
+      rgba[i * 4 + 3] = 255;
+    }
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.photoTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA8,
+      img.width,
+      img.height,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      rgba,
+    );
+    gl.bindTexture(gl.TEXTURE_2D, null);
+  }
+
+  hasPhoto(): boolean {
+    return this.photoTex !== null;
+  }
+
   updateSeedPositions(seeds: SeedPos[]): void {
     if (!this.seedTex) return;
     const gl = this.gl;
@@ -426,7 +472,7 @@ export class Renderer {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
-  runGpu(): void {
+  runGpu(photoMix = 0): void {
     if (this.seedCount === 0 || !this.seedTex || !this.colorLookupTex) {
       this.presentColor();
       return;
@@ -492,6 +538,11 @@ export class Renderer {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.colorLookupTex);
     gl.uniform1i(gl.getUniformLocation(this.shadeProg, "color_tex"), 1);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.photoTex ?? this.colorLookupTex);
+    gl.uniform1i(gl.getUniformLocation(this.shadeProg, "photo_tex"), 2);
+    gl.uniform1f(gl.getUniformLocation(this.shadeProg, "photo_mix"), photoMix);
+    gl.uniform2f(gl.getUniformLocation(this.shadeProg, "size"), this.width, this.height);
     this.drawFullscreen();
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -512,13 +563,17 @@ export class Renderer {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
-  present(): void {
+  present(photoMix = 0): void {
     if (this.preview) {
       this.uploadPreview();
       this.presentColor();
     } else {
-      this.runGpu();
+      this.runGpu(photoMix);
     }
+  }
+
+  presentFinal(): void {
+    this.presentColor();
   }
 
   readColorRgba(): Uint8Array {

@@ -4,7 +4,7 @@ import type { UnprocessedPreset } from "../preset.ts";
 import type { ProgressMsg } from "./messages.ts";
 import { heuristic } from "./heuristic.ts";
 import type { GenerationSettings } from "./util.ts";
-import { getImages } from "./util.ts";
+import { getImages, getTargetPhoto } from "./util.ts";
 
 export const SWAPS_PER_GENERATION_PER_PIXEL = 128;
 const F32_099 = f32(0.99);
@@ -38,6 +38,7 @@ export function processGenetic(
   const { sourcePixels, targetPixels, weights } = getImages(sourceImg, settings);
   const sidelen = settings.sidelen;
   const n = sidelen * sidelen;
+  const targetPhoto = getTargetPhoto(settings);
 
   // Each cell only needs to know which source pixel it currently holds.
   const srcIdx = new Int32Array(n);
@@ -151,6 +152,11 @@ export function processGenetic(
             source_img: sourcePixels.slice(),
           },
           assignments: Array.from(srcIdx),
+          target_photo: {
+            width: targetPhoto.width,
+            height: targetPhoto.height,
+            source_img: targetPhoto.data.slice(),
+          },
         },
       });
       return;

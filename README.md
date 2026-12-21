@@ -4,7 +4,7 @@ revolutionary new technology that turns any image into modi
 
 ![example](example.gif)
 
-Pure TypeScript rewrite of the original Rust/WebAssembly app, built with [Bun](https://bun.sh). The image generation algorithms (population/crop resizing, genetic search, optimal assignment, morph simulation, NeuQuant palette, and WebGL2 JFA renderer) are ported pixel-for-pixel.
+Pure TypeScript rewrite of the original Rust/WebAssembly app, built with [Bun](https://bun.sh). The image generation algorithms (population/crop resizing, genetic search, optimal assignment, morph simulation, NeuQuant palette, and WebGL2 JFA renderer) are ported pixel-for-pixel. Once the morph animation settles, it blends into the exact photo-perfect target image.
 
 # How to use
 

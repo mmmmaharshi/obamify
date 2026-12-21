@@ -92,23 +92,13 @@ test("png encode/decode roundtrip", async () => {
   expect(Array.from(decoded.data)).toEqual(Array.from(data));
 });
 
-test("presets output.png is reproduced pixel-for-pixel from source + assignments", async () => {
+test("presets output.png matches the photo-perfect target", async () => {
   for (const name of ["wisetree", "blackhole", "cat", "cat2", "colorful"]) {
-    const [source, output, assignmentsText] = await Promise.all([
-      readImage(`presets/${name}/source.png`),
+    const [target, output] = await Promise.all([
+      readImage(`presets/${name}/target.png`),
       readImage(`presets/${name}/output.png`),
-      Bun.file(join(root, `presets/${name}/assignments.json`)).text(),
     ]);
-    const assignments: number[] = JSON.parse(assignmentsText);
-    const out = new Uint8Array(source.data.length);
-    for (let i = 0; i < assignments.length; i++) {
-      const s = assignments[i] * 3;
-      const d = i * 3;
-      out[d] = source.data[s];
-      out[d + 1] = source.data[s + 1];
-      out[d + 2] = source.data[s + 2];
-    }
-    expect(sha(out)).toBe(sha(output.data));
+    expect(sha(output.data)).toBe(sha(target.data));
   }
 });
 
@@ -119,6 +109,7 @@ test("genetic algorithm matches Rust reference assignments", async () => {
   settings.sidelen = 32;
   settings.proximity_importance = 13;
   let done: number[] | null = null;
+  let targetPhoto: Uint8Array | null = null;
   processGenetic(
     {
       name: "cat",
@@ -128,13 +119,18 @@ test("genetic algorithm matches Rust reference assignments", async () => {
     },
     settings,
     (msg) => {
-      if (msg.type === "done") done = msg.preset.assignments;
+      if (msg.type === "done") {
+        done = msg.preset.assignments;
+        targetPhoto = msg.preset.target_photo?.source_img ?? null;
+      }
     },
   );
   expect(done).not.toBeNull();
   expect(sha(JSON.stringify(done))).toBe(
     "41b62efb9573b5c0140bd772e1ffa3ed056353ed389c6b33f9ac1b3f16551888",
   );
+  const target = await readImage("assets/target256.png");
+  expect(sha(targetPhoto!)).toBe(sha(target.data));
 });
 
 test("optimal algorithm matches Rust reference assignments", async () => {
