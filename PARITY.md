@@ -7,6 +7,8 @@ following are verified directly against the source repo or a Rust reference impl
 |---|---|
 | PRNG (`frand` 0.10.1) | Exact 64-bit wrapping/hash behavior; fixed vectors tested. |
 | PNG decoding | Exact for non-interlaced 8/16-bit PNGs used by the repo and tests. |
+| JPEG decoding | Pure-TS vendored JPEG decoder with zune-jpeg-compatible integer IDCT, fancy chroma upsampling and YCbCr conversion. Byte-for-byte match on baseline 4:2:0, baseline 4:4:4, progressive and grayscale fixtures (`tests/jpeg.test.ts`). |
+| WebP decoding | Browser WebP decode uploaded through WebGL2 without alpha premultiplication, preserving hidden RGB. Verified byte-exact against Rust `image-webp` for lossy, lossless and transparent fixtures in Chromium. |
 | Crop + Lanczos3 resize | Byte-for-byte match against `image` 0.25.6 (`tests/core.test.ts`). |
 | Genetic search | Same heuristic, RNG order, swaps, max-distance decay, and termination. Matches source-repo fixture reference hashes (`tests/source_parity.test.ts`). |
 | Optimal assignment | Same inlined Kuhn–Munkres implementation. Matches source-repo fixture reference hashes. |
@@ -19,15 +21,16 @@ following are verified directly against the source repo or a Rust reference impl
 
 - **Modi target/mask/presets**: requested by the user; original Obama assets/presets are kept under
   `tests/fixtures/source-repo` so the algorithms can still be verified against the source-repo data.
-- **Renderer**: GLSL ES 3.0/WebGL2 port of the WGSL JFA/shade pipeline. Initial-frame rendering was
-  verified against the source blocks in Chromium; a byte-for-byte GPU comparison after arbitrary
-  animation states is not covered by Bun tests because Bun has no WebGL context.
+- **Renderer**: GLSL ES 3.0/WebGL2 port of the WGSL JFA/shade pipeline. Initial-frame rendering and
+  animated-state CPU-reference parity are checked; Bun itself has no WebGL context, so browser checks
+  are repeatable through the render reference tests/script.
 - **Custom image uploads**:
   - PNG uploads use the in-repo decoder and are deterministic.
-  - Opaque WebP uploads decoded through Chromium matched Rust `image`/`image-webp` exactly in spot
-    checks; transparent WebP hidden RGB under alpha can differ because Canvas premultiplies alpha.
-  - JPEG uploads currently use the browser decoder. Rust `image` 0.25.6 uses `zune-jpeg`; Chromium's
-    libjpeg-turbo output differs on some pixels by small rounding amounts (max observed 4/255 in spot
-    checks). A pure-TS bit-exact zune-jpeg port was not added.
+  - JPEG uploads use the in-repo pure-TS zune-jpeg-compatible decoder, matching Rust `image` 0.25.6
+    byte-for-byte on tested baseline, progressive, 4:4:4 and grayscale fixtures.
+  - WebP uploads use browser WebP decoding via a WebGL2 upload/readback path so alpha is not
+    premultiplied, matching Rust `image-webp` byte-for-byte on tested lossy, lossless and transparent
+    fixtures. If WebGL2 is unavailable, the Canvas fallback can differ on hidden RGB under transparent
+    alpha.
 - **Worker transport / UI**: the original egui desktop/wasm UI is replaced by DOM + Web Worker in TS;
   command/message serialization differs while algorithm results match.
