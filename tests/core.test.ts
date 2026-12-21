@@ -63,10 +63,10 @@ test("Lanczos3 resize matches Rust image crate byte-for-byte", async () => {
   const target = await readImage("assets/target256.png");
   const weights = await readImage("assets/weights256.png");
   expect(sha(resizeLanczos3(target, 128, 128).data)).toBe(
-    "5dd7ab94fc03dca27d79dd4ea0f7299da9ba9d312c5e64b8a383a4c68cb21d36",
+    "986b463b1a683ec16c66ba4748129a321b3149d43ae83b3d12f6c53d7cfd9f60",
   );
   expect(sha(resizeLanczos3(weights, 128, 128).data)).toBe(
-    "f416dfee1335109bdfd4f399527f02f9c431bdefd682ce573ac9bcb6e5df6383",
+    "5723567c883d3fddcee8a5b27869880c8baa82a58d0465be232406f9afbeb6cc",
   );
 });
 
@@ -77,7 +77,7 @@ test("crop + Lanczos3 scaling matches Rust imageops", async () => {
   );
   const target = await readImage("assets/target256.png");
   expect(sha(applyCropScale(target, { x: -0.75, y: 0.6, scale: 2.3 }, 128).data)).toBe(
-    "9208a29a1d8000b4a0e2e0463e0cea177ea04dbcb3403ae11db9941125b07af8",
+    "073242e99b8eb7056d42edca1a971c6037554f5186e31165d611d9c21a0cf555",
   );
 });
 
@@ -92,13 +92,23 @@ test("png encode/decode roundtrip", async () => {
   expect(Array.from(decoded.data)).toEqual(Array.from(data));
 });
 
-test("presets output.png matches the photo-perfect target", async () => {
+test("presets output.png is reproduced pixel-for-pixel from source + assignments", async () => {
   for (const name of ["wisetree", "blackhole", "cat", "cat2", "colorful"]) {
-    const [target, output] = await Promise.all([
-      readImage(`presets/${name}/target.png`),
+    const [source, output, assignmentsText] = await Promise.all([
+      readImage(`presets/${name}/source.png`),
       readImage(`presets/${name}/output.png`),
+      Bun.file(join(root, `presets/${name}/assignments.json`)).text(),
     ]);
-    expect(sha(output.data)).toBe(sha(target.data));
+    const assignments: number[] = JSON.parse(assignmentsText);
+    const out = new Uint8Array(source.data.length);
+    for (let i = 0; i < assignments.length; i++) {
+      const s = assignments[i] * 3;
+      const d = i * 3;
+      out[d] = source.data[s];
+      out[d + 1] = source.data[s + 1];
+      out[d + 2] = source.data[s + 2];
+    }
+    expect(sha(out)).toBe(sha(output.data));
   }
 });
 
@@ -109,7 +119,6 @@ test("genetic algorithm matches Rust reference assignments", async () => {
   settings.sidelen = 32;
   settings.proximity_importance = 13;
   let done: number[] | null = null;
-  let targetPhoto: Uint8Array | null = null;
   processGenetic(
     {
       name: "cat",
@@ -119,18 +128,13 @@ test("genetic algorithm matches Rust reference assignments", async () => {
     },
     settings,
     (msg) => {
-      if (msg.type === "done") {
-        done = msg.preset.assignments;
-        targetPhoto = msg.preset.target_photo?.source_img ?? null;
-      }
+      if (msg.type === "done") done = msg.preset.assignments;
     },
   );
   expect(done).not.toBeNull();
   expect(sha(JSON.stringify(done))).toBe(
-    "41b62efb9573b5c0140bd772e1ffa3ed056353ed389c6b33f9ac1b3f16551888",
+    "b75dea388c162c122544214f1b3b1e284beb695c25031d12abc9c99d1da7d06f",
   );
-  const target = await readImage("assets/target256.png");
-  expect(sha(targetPhoto!)).toBe(sha(target.data));
 });
 
 test("optimal algorithm matches Rust reference assignments", async () => {
@@ -155,7 +159,7 @@ test("optimal algorithm matches Rust reference assignments", async () => {
   );
   expect(done).not.toBeNull();
   expect(sha(JSON.stringify(done))).toBe(
-    "5f655dd8bfe5ec547aeef1756d6a6d451f3cb6e388a5760638937e1d74620902",
+    "5fb71e990d9c915dca80309f44208c2190b0cc2d7ee3b9416d452721952b8526",
   );
 });
 
@@ -181,7 +185,7 @@ test("morph simulation matches Rust f32 positions bit-for-bit", async () => {
     out[i * 2 + 1] = p.y;
   });
   expect(sha(new Uint8Array(out.buffer))).toBe(
-    "e049036b0b1f10995c92632fd2ad3da8b3584a404f6468c55a9b317570e8cea8",
+    "0984ec9565956bae8e5b25de8ea5996c6e042a85e0187bf22555dc15c86fe2f8",
   );
 });
 

@@ -3,7 +3,7 @@ import type { UnprocessedPreset } from "../preset.ts";
 import { heuristic } from "./heuristic.ts";
 import type { ProgressMsg } from "./messages.ts";
 import type { GenerationSettings } from "./util.ts";
-import { getImages, getTargetPhoto } from "./util.ts";
+import { getImages } from "./util.ts";
 
 const I64_MAX = 9223372036854775807n;
 
@@ -38,7 +38,6 @@ export function processOptimal(
   const sidelen = settings.sidelen;
   const n = sidelen * sidelen;
   const prox = settings.proximity_importance;
-  const targetPhoto = getTargetPhoto(settings);
 
   const at = (row: number, col: number): bigint => {
     const x1 = row % sidelen;
@@ -167,11 +166,6 @@ export function processOptimal(
         source_img: sourcePixels.slice(),
       },
       assignments,
-      target_photo: {
-        width: targetPhoto.width,
-        height: targetPhoto.height,
-        source_img: targetPhoto.data.slice(),
-      },
     },
   });
 }

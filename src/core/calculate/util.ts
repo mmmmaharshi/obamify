@@ -73,10 +73,6 @@ export function loadWeights(source: RgbImage): Float64Array {
   return weights;
 }
 
-export function getTargetPhoto(settings: GenerationSettings): RgbImage {
-  return applyCropScale(getRawTarget(settings), settings.target_crop_scale, 256);
-}
-
 export function getTarget(settings: GenerationSettings): { target: RgbImage; weights: Float64Array } {
   const raw = getRawTarget(settings);
   const target = applyCropScale(raw, settings.target_crop_scale, settings.sidelen);

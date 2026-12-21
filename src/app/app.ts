@@ -3,7 +3,6 @@ import {
   adjustProximity,
   cloneWithNewId,
   defaultGenerationSettings,
-  getDefaultAssets,
   getRawTarget,
   setDefaultAssets,
   setRawTarget,
@@ -157,13 +156,6 @@ async function loadPresets(): Promise<Preset[]> {
             source_img: base64ToBytes(p.inner.source),
           },
           assignments: p.assignments as number[],
-          target_photo: p.target_photo
-            ? {
-                width: Number(p.target_photo.width),
-                height: Number(p.target_photo.height),
-                source_img: base64ToBytes(p.target_photo.source),
-              }
-            : undefined,
         }));
       }
     }
@@ -227,9 +219,6 @@ export class ObamifyApp {
   private frameCount = 0;
   private previewActive = false;
   private hasObamifiedOnce = false;
-  private photoMix = 0;
-  private simSteps = 0;
-  private photoSettled = false;
 
   private worker: Worker | null = null;
   private inbox: ProgressMsg[] = [];
@@ -280,9 +269,6 @@ export class ObamifyApp {
   private bindUi(): void {
     $button("play-btn").addEventListener("click", () => {
       this.animate = true;
-      this.photoMix = 0;
-      this.simSteps = 0;
-      this.photoSettled = false;
       this.sim.preparePlay(this.seeds, this.reverse);
       this.renderer.updateSeedPositions(this.seeds);
     });
@@ -442,35 +428,10 @@ export class ObamifyApp {
     this.renderer.setSeeds(seedCount, seeds, colors);
   }
 
-  private presetTargetPhoto(preset: Preset): RgbImage {
-    if (preset.target_photo) {
-      return {
-        width: preset.target_photo.width,
-        height: preset.target_photo.height,
-        data: preset.target_photo.source_img,
-      };
-    }
-    return getDefaultAssets().target;
-  }
-
-  private presetSourcePhoto(preset: Preset): RgbImage {
-    return {
-      width: preset.inner.width,
-      height: preset.inner.height,
-      data: preset.inner.source_img,
-    };
-  }
-
   private changeSim(preset: Preset, index: number): void {
     const [seedCount, seeds, colors, sim] = initImage(this.size[0], preset);
     sim.preparePlay(seeds, this.reverse);
     this.applySimInit(seedCount, seeds, colors, sim);
-    this.photoMix = 0;
-    this.simSteps = 0;
-    this.photoSettled = false;
-    this.renderer.setPhoto(
-      this.reverse ? this.presetSourcePhoto(preset) : this.presetTargetPhoto(preset),
-    );
     this.currentPreset = index;
     this.updatePresetUi();
   }
@@ -493,13 +454,6 @@ export class ObamifyApp {
               source: bytesToBase64(p.inner.source_img),
             },
             assignments: p.assignments,
-            target_photo: p.target_photo
-              ? {
-                  width: p.target_photo.width,
-                  height: p.target_photo.height,
-                  source: bytesToBase64(p.target_photo.source_img),
-                }
-              : undefined,
           })),
         ),
       );
@@ -827,8 +781,6 @@ export class ObamifyApp {
       for (let i = 0; i < 20; i++) {
         this.sim.update(this.seeds, this.size[0]);
       }
-      this.simSteps = 20;
-      this.updatePhotoMix();
       this.renderer.updateSeedPositions(this.seeds);
       this.updateGifModal();
     } catch (err) {
@@ -953,33 +905,10 @@ export class ObamifyApp {
     this.resizeRenderer([DEFAULT_RESOLUTION, DEFAULT_RESOLUTION]);
     this.resetSim();
     this.animate = false;
-    this.simSteps = 100000;
-    this.updatePhotoMix();
-    this.photoSettled = false;
-  }
-
-  private renderGifFrame(): void {
-    if (this.photoSettled && this.renderer.hasPhoto()) {
-      this.renderer.presentFinal();
-    } else if (this.photoMix >= 1 && this.renderer.hasPhoto()) {
-      this.renderer.runGpu(1);
-      this.photoSettled = true;
-    } else {
-      this.renderer.runGpu(this.photoMix);
-    }
-  }
-
-  private updatePhotoMix(): void {
-    const start = 180;
-    const fade = 90;
-    let t = (this.simSteps - start) / fade;
-    if (t < 0) t = 0;
-    if (t > 1) t = 1;
-    this.photoMix = t * t * (3 - 2 * t);
   }
 
   private tickGifRecording(): void {
-    this.renderGifFrame();
+    this.renderer.runGpu();
     if (this.gif.pending) {
       const wrote = this.tryWriteGifFrame(this.gif.pending);
       if (wrote) {
@@ -987,8 +916,6 @@ export class ObamifyApp {
           this.sim.update(this.seeds, this.size[0]);
         }
         this.gif.frameCount += 1;
-        this.simSteps += 60 / GIF_FRAMERATE;
-        this.updatePhotoMix();
         this.renderer.updateSeedPositions(this.seeds);
         if (this.gifShouldStop()) {
           this.finishGif();
@@ -1006,20 +933,12 @@ export class ObamifyApp {
     if (this.gif.status === "recording" && this.animate) {
       this.tickGifRecording();
     } else if (this.previewActive) {
-      this.renderer.present(0);
-    } else if (this.photoSettled && this.renderer.hasPhoto()) {
-      this.renderer.presentFinal();
-    } else if (this.photoMix >= 1 && this.renderer.hasPhoto()) {
-      this.renderer.present(1);
-      this.animate = false;
-      this.photoSettled = true;
+      this.renderer.present();
     } else {
-      this.renderer.present(this.photoMix);
+      this.renderer.present();
       if (this.animate) {
         this.sim.update(this.seeds, this.size[0]);
         this.renderer.updateSeedPositions(this.seeds);
-        this.simSteps += 1;
-        this.updatePhotoMix();
       }
     }
     this.frameCount += 1;
