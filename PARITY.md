@@ -18,6 +18,23 @@ following are verified directly against the source repo or a Rust reference impl
 | Drawing mode | Ported `drawing_process.rs` plus browser drawing UI; helpers and genetic step tested. |
 | Renderer | CPU JFA/shade reference matches WebGL2 hashes for synthetic and animated frames at simulation steps 0, 3, and 6 (`tests/render_parity.test.ts`, `tests/render_animation_parity.test.ts`, and `bun run parity:browser`). |
 
+## Recorded user acceptance of permanent divergences
+
+These divergences are not accidental parity gaps. They were explicitly directed by the user in this
+session and are accepted as permanent for this repository:
+
+- **Pure-TS browser architecture (DOM + Web Worker instead of egui/native packaging):** requested
+  with “port the repo to pure ts without breaking the app” and “use bun”. The TypeScript/browser
+  implementation is the intended deliverable, including the DOM UI and Web Worker transport.
+- **Modi target/weights/presets instead of source-repo Obama data:** requested with “instead of
+  obama use modi image”. The Modi target and mask are intentional data customizations.
+- **256×256 refined preset data:** requested while refining quality/granularity (“refine it more
+  grmualer perflecty”, plus the 256-resolution/proximity refinements). The original source-repo
+  Obama assets and presets remain under `tests/fixtures/source-repo` to verify algorithm parity.
+
+The algorithm parity claims above are tested against the source-repo fixtures; these three items
+are recorded as accepted permanent differences by explicit user request.
+
 ## Intentional project differences
 
 - **Modi target/mask/presets**: accepted as an intentional data customization requested by the user;
