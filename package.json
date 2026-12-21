@@ -1,0 +1,12 @@
+{
+  "name": "obamify",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun run build.ts --serve",
+    "build": "bun run build.ts",
+    "start": "bun run build.ts --serve",
+    "test": "bun test"
+  }
+}
