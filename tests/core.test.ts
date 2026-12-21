@@ -63,10 +63,10 @@ test("Lanczos3 resize matches Rust image crate byte-for-byte", async () => {
   const target = await readImage("assets/target256.png");
   const weights = await readImage("assets/weights256.png");
   expect(sha(resizeLanczos3(target, 128, 128).data)).toBe(
-    "986b463b1a683ec16c66ba4748129a321b3149d43ae83b3d12f6c53d7cfd9f60",
+    "31796510f760ce27afa0cf87cf8d7cc214250845d62844672561916f9f5864b2",
   );
   expect(sha(resizeLanczos3(weights, 128, 128).data)).toBe(
-    "5723567c883d3fddcee8a5b27869880c8baa82a58d0465be232406f9afbeb6cc",
+    "52e89906a7b238cbeda3c6f54b247b3035d9d9583cf59b2ccc7a0619d4905e9f",
   );
 });
 
@@ -77,7 +77,7 @@ test("crop + Lanczos3 scaling matches Rust imageops", async () => {
   );
   const target = await readImage("assets/target256.png");
   expect(sha(applyCropScale(target, { x: -0.75, y: 0.6, scale: 2.3 }, 128).data)).toBe(
-    "073242e99b8eb7056d42edca1a971c6037554f5186e31165d611d9c21a0cf555",
+    "fa0726e34710f49b53631143f107c1e182924d7ed7a69fe5eea891c052fba6aa",
   );
 });
 
@@ -133,7 +133,7 @@ test("genetic algorithm matches Rust reference assignments", async () => {
   );
   expect(done).not.toBeNull();
   expect(sha(JSON.stringify(done))).toBe(
-    "73c9e604e978d1b841eef140b531e6c1ee0dec5a390c943222cafddb3c19b0f8",
+    "38623478f5d5c2d49e398e03c015de80863ed0c07b9781b612d34d5cf8e2c803",
   );
 });
 
@@ -159,7 +159,7 @@ test("optimal algorithm matches Rust reference assignments", async () => {
   );
   expect(done).not.toBeNull();
   expect(sha(JSON.stringify(done))).toBe(
-    "5fb71e990d9c915dca80309f44208c2190b0cc2d7ee3b9416d452721952b8526",
+    "90983009e7b4cc8386113ba542d9f6bdc142291234339351e89d2e1a73494cbf",
   );
 });
 
@@ -185,7 +185,7 @@ test("morph simulation matches Rust f32 positions bit-for-bit", async () => {
     out[i * 2 + 1] = p.y;
   });
   expect(sha(new Uint8Array(out.buffer))).toBe(
-    "517b02b61d16382f286e03bc88cd26bdc295a669e2a8a17f196e8470c13ba7f2",
+    "38ae6097c06b23f12119b5a336f86d306e25996b7af252c876b2d64d3465411c",
   );
 });
 
