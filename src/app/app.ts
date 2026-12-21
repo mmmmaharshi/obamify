@@ -179,8 +179,7 @@ async function decodeWebpImage(bytes: Uint8Array): Promise<RgbImage> {
   return { width, height, data: rgb };
 }
 
-async function decodeImageFile(file: File): Promise<RgbImage> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
+async function decodeImageBytes(bytes: Uint8Array): Promise<RgbImage> {
   const isPng =
     bytes.length >= 8 &&
     bytes[0] === 137 &&
@@ -266,6 +265,10 @@ async function loadPresets(): Promise<Preset[]> {
       };
     }),
   );
+}
+
+async function decodeImageFile(file: File): Promise<RgbImage> {
+  return decodeImageBytes(new Uint8Array(await file.arrayBuffer()));
 }
 
 interface Configuring {
@@ -1288,6 +1291,7 @@ export async function startApp(): Promise<void> {
     initImage,
     Sim,
     decodePng,
+    decodeImageBytes,
     GIF_FRAMERATE,
     GIF_RESOLUTION,
     GIF_MAX_FRAMES,

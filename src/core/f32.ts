@@ -2,9 +2,8 @@
 export const f32 = Math.fround;
 
 export function f32bits(x: number): number {
-  const buf = f32bitsBuf;
-  buf[0] = x;
-  return buf[1];
+  f32bitsBuf[0] = x;
+  return u32bitsBuf[0];
 }
 
 const f32bitsBuf = new Float32Array(1);
