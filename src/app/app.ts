@@ -12,6 +12,7 @@ import {
 import type { ProgressMsg } from "../core/calculate/messages.ts";
 import { decodePng, type RgbImage } from "../core/png.ts";
 import { decodeJpeg } from "../core/jpeg.ts";
+import { decodeWebp } from "../core/webp.ts";
 import type { Preset } from "../core/preset.ts";
 import {
   applyCropScale,
@@ -117,68 +118,6 @@ async function loadDefaultAssets(): Promise<void> {
   setDefaultAssets({ target, weights });
 }
 
-async function decodeWebpImage(bytes: Uint8Array): Promise<RgbImage> {
-  const bitmap = await createImageBitmap(new Blob([bytes]), {
-    premultiplyAlpha: "none",
-    colorSpaceConversion: "none",
-  });
-  const width = bitmap.width;
-  const height = bitmap.height;
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const gl = canvas.getContext("webgl2", {
-    premultipliedAlpha: false,
-    preserveDrawingBuffer: true,
-  });
-  if (gl) {
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-    const tex = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texImage2D(
-      gl.TEXTURE_2D,
-      0,
-      gl.RGBA,
-      gl.RGBA,
-      gl.UNSIGNED_BYTE,
-      bitmap,
-    );
-    const fb = gl.createFramebuffer()!;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-    gl.framebufferTexture2D(
-      gl.FRAMEBUFFER,
-      gl.COLOR_ATTACHMENT0,
-      gl.TEXTURE_2D,
-      tex,
-      0,
-    );
-    const rgba = new Uint8Array(width * height * 4);
-    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
-    gl.deleteFramebuffer(fb);
-    gl.deleteTexture(tex);
-    bitmap.close();
-    const rgb = new Uint8Array(width * height * 3);
-    for (let i = 0; i < width * height; i++) {
-      rgb[i * 3] = rgba[i * 4];
-      rgb[i * 3 + 1] = rgba[i * 4 + 1];
-      rgb[i * 3 + 2] = rgba[i * 4 + 2];
-    }
-    return { width, height, data: rgb };
-  }
-  const ctx = canvas.getContext("2d")!;
-  ctx.drawImage(bitmap, 0, 0);
-  bitmap.close();
-  const data = ctx.getImageData(0, 0, width, height).data;
-  const rgb = new Uint8Array(width * height * 3);
-  for (let i = 0; i < width * height; i++) {
-    rgb[i * 3] = data[i * 4];
-    rgb[i * 3 + 1] = data[i * 4 + 1];
-    rgb[i * 3 + 2] = data[i * 4 + 2];
-  }
-  return { width, height, data: rgb };
-}
-
 async function decodeImageBytes(bytes: Uint8Array): Promise<RgbImage> {
   const isPng =
     bytes.length >= 8 &&
@@ -207,7 +146,7 @@ async function decodeImageBytes(bytes: Uint8Array): Promise<RgbImage> {
     bytes[10] === 0x42 &&
     bytes[11] === 0x50;
   if (isWebp) {
-    return decodeWebpImage(bytes);
+    return decodeWebp(bytes);
   }
   const bitmap = await createImageBitmap(new Blob([bytes]));
   const canvas = document.createElement("canvas");
