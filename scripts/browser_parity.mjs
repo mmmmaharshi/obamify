@@ -158,8 +158,8 @@ try {
 
   const expectedHashes = [
     "001bed8a561f7ce719732e8df10caa57cfedad6afc7b1da187b343c1b9ed0e3c",
-    "1c3acf518e06952d5f8e657949a38f7dd59e5a9639894a7effc034fc4f5a18ec",
-    "714ba95f06edbb254a5a09bc489292cec1c915f08838223f2cd10decebb43135",
+    "001bed8a561f7ce719732e8df10caa57cfedad6afc7b1da187b343c1b9ed0e3c",
+    "c32a3102fc1ed8b29f7c0c3faddb2a8bf7d56a4b160d16bac8c684ecb14acf36",
   ];
   const hashes = await evaluate(`(async () => {
     const app = window.obamifyApp;

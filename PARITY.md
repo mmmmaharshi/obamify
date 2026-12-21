@@ -28,9 +28,10 @@ session and are accepted as permanent for this repository:
   implementation is the intended deliverable, including the DOM UI and Web Worker transport.
 - **Modi target/weights/presets instead of source-repo Obama data:** requested with “instead of
   obama use modi image”. The Modi target and mask are intentional data customizations.
-- **256×256 refined preset data:** requested while refining quality/granularity (“refine it more
-  grmualer perflecty”, plus the 256-resolution/proximity refinements). The original source-repo
-  Obama assets and presets remain under `tests/fixtures/source-repo` to verify algorithm parity.
+- **256×256 preset resolution:** the user requested higher granularity; presets are generated with
+  the original algorithm, seed (`12345`), and the source-repo default proximity adjustment
+  (`13 / (256/128) = 6`). The original source-repo Obama assets and presets remain under
+  `tests/fixtures/source-repo` to verify algorithm parity.
 
 The algorithm parity claims above are tested against the source-repo fixtures; these three items
 are recorded as accepted permanent differences by explicit user request.
@@ -38,8 +39,9 @@ are recorded as accepted permanent differences by explicit user request.
 ## Intentional project differences
 
 - **Modi target/mask/presets**: accepted as an intentional data customization requested by the user;
-  they are not restored to the original Obama data. Original Obama assets/presets are kept under
-  `tests/fixtures/source-repo` so the algorithms remain verifiable against source-repo data.
+  preset assignments themselves are generated with the source-repo algorithm, seed and default
+  proximity formula. Original Obama assets/presets are kept under `tests/fixtures/source-repo` so
+  the algorithms remain verifiable against source-repo data.
 - **Renderer**: GLSL ES 3.0/WebGL2 port of the WGSL JFA/shade pipeline. Initial-frame rendering and
   animated-state CPU-reference parity are checked; Bun itself has no WebGL context, so browser checks
   are repeatable through the render reference tests/script.
