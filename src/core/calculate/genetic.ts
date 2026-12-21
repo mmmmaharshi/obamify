@@ -29,7 +29,6 @@ export function processGenetic(
   unprocessed: UnprocessedPreset,
   settings: GenerationSettings,
   send: (msg: ProgressMsg) => void,
-  seed = 12345,
 ): void {
   const sourceImg = {
     width: unprocessed.width,
@@ -78,7 +77,7 @@ export function processGenetic(
     );
   }
 
-  const rng = Rand.withSeed(seed);
+  const rng = Rand.withSeed(12345);
   const swapsPerGeneration = SWAPS_PER_GENERATION_PER_PIXEL * n;
   let maxDist = sidelen;
   const sidelenU16 = sidelen;
@@ -134,8 +133,6 @@ export function processGenetic(
     }
 
     if (maxDist < 4 && swapsMade < 10) {
-      let energy = 0;
-      for (let i = 0; i < n; i++) energy += h[i];
       send({
         type: "done",
         preset: {
@@ -147,7 +144,6 @@ export function processGenetic(
           },
           assignments: Array.from(srcIdx),
         },
-        energy,
       });
       return;
     }

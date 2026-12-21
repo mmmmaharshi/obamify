@@ -299,7 +299,22 @@ class BitWriter {
 }
 
 function lzwEncode(data: Uint8Array): Uint8Array {
-  const minCodeSize = 8;
+  let maxByte = 0;
+  for (let i = 0; i < data.length; i++) {
+    const byte = data[i];
+    if (byte > maxByte) {
+      maxByte = byte;
+      if (byte > 127) break;
+    }
+  }
+  const paletteMinLen = Math.max(maxByte + 1, 4);
+  let minCodeSize = 0;
+  let size = 1;
+  while (size < paletteMinLen) {
+    size <<= 1;
+    minCodeSize++;
+  }
+  if (minCodeSize < 2) minCodeSize = 2;
   const clearCode = 1 << minCodeSize;
   const eoi = clearCode + 1;
   let next = clearCode + 2;

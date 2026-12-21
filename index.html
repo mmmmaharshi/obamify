@@ -69,6 +69,9 @@
         }
         #topbar button:hover, .panel button:hover { background: #555; }
         #topbar label { display: inline-flex; align-items: center; gap: 4px; }
+        .color-btn { width: 26px; height: 26px; padding: 0 !important; border-radius: 50% !important; border: 2px solid #888 !important; }
+        .color-btn.active { border-color: #fff !important; box-shadow: 0 0 0 2px #3d6a95; }
+        #the_canvas_id.drawing { cursor: crosshair; touch-action: none; }
         .speed-group { display: inline-flex; gap: 2px; }
         .speed-btn { padding: 5px 6px !important; min-width: 32px; }
         .speed-btn.active { background: #3d6a95 !important; border-color: #8fc4f5 !important; }
@@ -187,6 +190,17 @@
             <button id="new-image-btn">obamify new image</button>
             <button id="draw-btn" title="drawing mode">✏</button>
         </div>
+        <div id="draw-controls" hidden style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+            <button id="draw-reset-btn">reset</button>
+            <button id="draw-transform-btn" title="transform mode">🏠</button>
+            <span class="sep"></span>
+            <span class="small">draw color (keys 1-5):</span>
+            <button class="color-btn" data-index="0" data-color="000000" title="black" style="background:#000"></button>
+            <button class="color-btn" data-index="1" data-color="86d9e3" title="a" style="background:#86d9e3"></button>
+            <button class="color-btn" data-index="2" data-color="383232" title="b" style="background:#383232"></button>
+            <button class="color-btn" data-index="3" data-color="D49976" title="c" style="background:#D49976"></button>
+            <button class="color-btn" data-index="4" data-color="793025" title="d" style="background:#793025"></button>
+        </div>
     </div>
     <div id="stage">
         <canvas id="the_canvas_id"></canvas>
@@ -227,8 +241,8 @@
             <hr>
             <details id="advanced">
                 <summary>advanced settings</summary>
-                <div class="row"><label for="resolution-slider" style="min-width:150px">resolution</label><input type="range" id="resolution-slider" min="64" max="256" step="1" value="256"><span id="resolution-value">256</span></div>
-                <div class="row"><label for="proximity-slider" style="min-width:150px">proximity importance</label><input type="range" id="proximity-slider" min="0" max="50" step="1" value="4"><span id="proximity-value">4</span></div>
+                <div class="row"><label for="resolution-slider" style="min-width:150px">resolution</label><input type="range" id="resolution-slider" min="64" max="256" step="1" value="128"><span id="resolution-value">128</span></div>
+                <div class="row"><label for="proximity-slider" style="min-width:150px">proximity importance</label><input type="range" id="proximity-slider" min="0" max="50" step="1" value="13"><span id="proximity-value">13</span></div>
                 <div class="row"><label for="algorithm-select">algorithm</label>
                     <select id="algorithm-select">
                         <option value="genetic">fast algorithm</option>

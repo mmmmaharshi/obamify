@@ -6,6 +6,7 @@ import { decodePng, encodePng } from "../src/core/png.ts";
 import { applyCropScale, resizeLanczos3 } from "../src/core/image.ts";
 import { Rand } from "../src/core/frand.ts";
 import {
+  adjustProximity,
   defaultGenerationSettings,
   setDefaultAssets,
 } from "../src/core/calculate/util.ts";
@@ -31,6 +32,16 @@ async function ensureAssets() {
   setDefaultAssets({ target, weights });
   assetsLoaded = true;
 }
+
+test("generation defaults and proximity adjustment match the source repo", () => {
+  const settings = defaultGenerationSettings("id", "name");
+  expect(settings.sidelen).toBe(128);
+  expect(settings.proximity_importance).toBe(13);
+  expect(settings.algorithm).toBe("genetic");
+  expect(adjustProximity(13, 128)).toBe(13);
+  expect(adjustProximity(13, 256)).toBe(6);
+  expect(adjustProximity(20, 64)).toBe(40);
+});
 
 test("frand matches reference vectors", () => {
   let r = Rand.withSeed(12345);

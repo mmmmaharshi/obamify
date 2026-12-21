@@ -8,8 +8,6 @@ export type WorkerRequest = {
   type: "process";
   source: UnprocessedPreset;
   settings: GenerationSettings;
-  seed?: number;
-  reportProgress?: boolean;
 };
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
@@ -38,15 +36,9 @@ scope.onmessage = async (e: MessageEvent<WorkerRequest>) => {
       return;
     }
     await ensureAssets();
-    const reportProgress = req.reportProgress !== false;
-    const send = (msg: ProgressMsg) => {
-      if (!reportProgress && (msg.type === "progress" || msg.type === "update_preview")) {
-        return;
-      }
-      scope.postMessage(msg);
-    };
+    const send = (msg: ProgressMsg) => scope.postMessage(msg);
     try {
-      process(req.source, req.settings, send, req.seed ?? 12345);
+      process(req.source, req.settings, send);
     } catch (err) {
       send({ type: "error", message: err instanceof Error ? err.message : String(err) });
     }

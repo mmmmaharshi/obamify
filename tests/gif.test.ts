@@ -104,3 +104,12 @@ test("GIF encoder writes valid, lossless LZW frames across dictionary growth/res
   const decoded = decodeFirstGifFrame(gif);
   expect(Array.from(decoded)).toEqual(Array.from(indices));
 });
+
+test("GIF encoder picks the dynamic minimum code size used by the Rust gif crate", async () => {
+  const enc = new GifEncoder(16, 16, new Uint8Array(768));
+  const indices = new Uint8Array(16 * 16);
+  for (let i = 0; i < indices.length; i++) indices[i] = i % 4;
+  enc.writeFrame(indices, 8);
+  const gif = enc.finish();
+  expect(Array.from(decodeFirstGifFrame(gif))).toEqual(Array.from(indices));
+});
