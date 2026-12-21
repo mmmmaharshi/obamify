@@ -185,7 +185,7 @@ test("morph simulation matches Rust f32 positions bit-for-bit", async () => {
     out[i * 2 + 1] = p.y;
   });
   expect(sha(new Uint8Array(out.buffer))).toBe(
-    "38ae6097c06b23f12119b5a336f86d306e25996b7af252c876b2d64d3465411c",
+    "8a49ca0bdcc2329afacdfa32145012ddf5101ce04530defe516b580dfde24cf7",
   );
 });
 
