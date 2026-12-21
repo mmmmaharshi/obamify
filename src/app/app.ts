@@ -221,7 +221,10 @@ export class ObamifyApp {
   private previewActive = false;
   private hasObamifiedOnce = false;
 
-  private worker: Worker | null = null;
+  private workers: Worker[] = [];
+  private jobParallel = 1;
+  private jobPendingDone = 0;
+  private jobResults: Array<{ preset: Preset; energy: number }> = [];
   private inbox: ProgressMsg[] = [];
   private progressId: string | null = null;
   private lastProgress = 0;
@@ -576,7 +579,6 @@ export class ObamifyApp {
     };
     this.resizeRenderer([settings.sidelen, settings.sidelen]);
     this.showProgressModal();
-    this.ensureWorker();
     this.startJob(unprocessed, settings);
   }
 
@@ -595,33 +597,56 @@ export class ObamifyApp {
     this.showIcons();
   }
 
-  private ensureWorker(): void {
-    if (this.worker) return;
-    const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
-    worker.onmessage = (e: MessageEvent<ProgressMsg>) => {
-      this.inbox.push(e.data);
-    };
-    worker.onerror = (e) => {
-      console.error("worker error:", e.message);
-    };
-    worker.onmessageerror = (e) => {
-      console.error("worker messageerror:", e);
-    };
-    this.worker = worker;
+  private terminateWorkers(): void {
+    for (const worker of this.workers) worker.terminate();
+    this.workers = [];
+    this.jobParallel = 1;
+    this.jobPendingDone = 0;
+    this.jobResults = [];
   }
 
   private startJob(
     source: { name: string; width: number; height: number; source_img: Uint8Array },
     settings: GenerationSettings,
   ): void {
-    this.worker?.postMessage({ type: "process", source, settings });
+    this.terminateWorkers();
+    const cores =
+      typeof navigator !== "undefined" && navigator.hardwareConcurrency
+        ? navigator.hardwareConcurrency
+        : 2;
+    const parallel =
+      settings.algorithm === "genetic" ? Math.max(1, Math.min(cores, 8)) : 1;
+    this.jobParallel = parallel;
+    this.jobPendingDone = parallel;
+    this.jobResults = [];
+    for (let i = 0; i < parallel; i++) {
+      const worker = new Worker(new URL("./worker.js", import.meta.url), {
+        type: "module",
+      });
+      worker.onmessage = (e: MessageEvent<ProgressMsg>) => {
+        this.inbox.push(e.data);
+      };
+      worker.onerror = (e) => {
+        console.error("worker error:", e.message);
+        this.inbox.push({ type: "error", message: `worker error: ${e.message}` });
+      };
+      worker.onmessageerror = (e) => {
+        console.error("worker messageerror:", e);
+        this.inbox.push({ type: "error", message: "worker message error" });
+      };
+      this.workers.push(worker);
+      worker.postMessage({
+        type: "process",
+        source,
+        settings,
+        seed: 12345 + i * 1000003,
+        reportProgress: i === 0,
+      });
+    }
   }
 
   private cancelJob(): void {
-    if (this.worker) {
-      this.worker.terminate();
-      this.worker = null;
-    }
+    this.terminateWorkers();
     this.inbox.length = 0;
     this.previewActive = false;
     this.renderer.clearPreview();
@@ -656,11 +681,22 @@ export class ObamifyApp {
           this.sim.setAssignments(msg.assignments, this.size[0]);
           break;
         case "done": {
+          this.jobResults.push({
+            preset: msg.preset,
+            energy: msg.energy ?? Number.MAX_VALUE,
+          });
+          this.jobPendingDone -= 1;
+          if (this.jobPendingDone > 0) break;
+          let best = this.jobResults[0];
+          for (const result of this.jobResults) {
+            if (result.energy < best.energy) best = result;
+          }
+          this.terminateWorkers();
           this.previewActive = false;
           this.renderer.clearPreview();
           this.resizeRenderer([DEFAULT_RESOLUTION, DEFAULT_RESOLUTION]);
-          this.presets.push(msg.preset);
-          this.changeSim(msg.preset, this.presets.length - 1);
+          this.presets.push(best.preset);
+          this.changeSim(best.preset, this.presets.length - 1);
           this.animate = true;
           this.hasObamifiedOnce = true;
           this.saveState();
@@ -669,6 +705,7 @@ export class ObamifyApp {
           break;
         }
         case "error":
+          this.terminateWorkers();
           this.progressError = msg.message;
           $("progress-error").textContent = `error: ${msg.message}`;
           $("progress-error").hidden = false;

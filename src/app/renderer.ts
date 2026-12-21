@@ -196,6 +196,8 @@ export class Renderer {
   private shadeProg: WebGLProgram;
   private blitProg: WebGLProgram;
   private preview: { width: number; height: number; data: Uint8Array } | null = null;
+  private previewDirty = false;
+  private seedScratch: Float32Array | null = null;
 
   constructor(canvas: HTMLCanvasElement, width: number, height: number) {
     this.canvas = canvas;
@@ -333,7 +335,12 @@ export class Renderer {
     if (!this.seedTex) return;
     const gl = this.gl;
     const texHeight = Math.max(1, Math.ceil(this.seedCount / 1024));
-    const seedData = new Float32Array(1024 * texHeight * 2);
+    const len = 1024 * texHeight * 2;
+    if (!this.seedScratch || this.seedScratch.length !== len) {
+      this.seedScratch = new Float32Array(len);
+    }
+    const seedData = this.seedScratch;
+    seedData.fill(0);
     for (let i = 0; i < seeds.length; i++) {
       seedData[i * 2] = seeds[i].x;
       seedData[i * 2 + 1] = seeds[i].y;
@@ -382,14 +389,17 @@ export class Renderer {
 
   setPreview(width: number, height: number, rgb: Uint8Array): void {
     this.preview = { width, height, data: rgb };
+    this.previewDirty = true;
   }
 
   clearPreview(): void {
     this.preview = null;
+    this.previewDirty = false;
   }
 
   private uploadPreview(): void {
-    if (!this.preview) return;
+    if (!this.preview || !this.previewDirty) return;
+    this.previewDirty = false;
     const gl = this.gl;
     const { width, height, data } = this.preview;
     const rgba = new Uint8Array(this.width * this.height * 4);

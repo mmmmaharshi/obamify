@@ -187,6 +187,10 @@ export class Sim {
   cells: CellBody[];
   name: string;
   reversed: boolean;
+  private gridCounts: Int32Array | null = null;
+  private gridCursor: Int32Array | null = null;
+  private gridItems: Int32Array | null = null;
+  private gridIndex: Int32Array | null = null;
 
   constructor(name: string) {
     this.cells = [];
@@ -209,20 +213,39 @@ export class Sim {
 
   update(positions: SeedPos[], sidelen: number): void {
     if (this.cells.length === 0) return;
-    const gridSize = f32(Math.sqrt(this.cells.length));
+    const n = this.cells.length;
+    const gridSize = f32(Math.sqrt(n));
     const pixelSize = f32(f32(sidelen) / gridSize);
     const gridSizeUsize = toU32(gridSize);
-    const grid: number[][] = Array.from({ length: this.cells.length }, () => []);
+    const gridCells = gridSizeUsize * gridSizeUsize;
     const maxCellCoord = f32(gridSize - 1.0);
+    if (!this.gridCounts || this.gridItems?.length !== n) {
+      this.gridCounts = new Int32Array(gridCells + 1);
+      this.gridCursor = new Int32Array(gridCells);
+      this.gridItems = new Int32Array(n);
+      this.gridIndex = new Int32Array(n);
+    }
+    const counts = this.gridCounts;
+    const cursor = this.gridCursor!;
+    const items = this.gridItems!;
+    const gridIndex = this.gridIndex!;
+    counts.fill(0);
 
-    for (let i = 0; i < positions.length; i++) {
+    for (let i = 0; i < n; i++) {
       const p = positions[i];
       const x = f32(p.x / pixelSize);
       const y = f32(p.y / pixelSize);
       const yClamp = clamp(f32(Math.floor(y)), 0.0, maxCellCoord);
       const xClamp = clamp(f32(Math.floor(x)), 0.0, maxCellCoord);
       const index = toU32(f32(yClamp * gridSize)) + toU32(xClamp);
-      grid[index].push(i);
+      gridIndex[i] = index;
+      counts[index + 1]++;
+    }
+    for (let c = 1; c <= gridCells; c++) counts[c] += counts[c - 1];
+    cursor.set(counts.subarray(0, gridCells));
+    for (let i = 0; i < n; i++) {
+      const index = gridIndex[i];
+      items[cursor[index]++] = i;
     }
 
     const sidelenF = f32(sidelen);
@@ -252,7 +275,10 @@ export class Sim {
           const ncol = col + dx - 1;
           const nrow = row + dy - 1;
           const nindex = nrow * gridSizeUsize + ncol;
-          for (const other of grid[nindex]) {
+          const start = counts[nindex];
+          const end = counts[nindex + 1];
+          for (let k = start; k < end; k++) {
+            const other = items[k];
             if (other === i) continue;
             const otherCell = positions[other];
             const weight = this.cells[i].applyNeighbourForce(pos, otherCell, pixelSize);
