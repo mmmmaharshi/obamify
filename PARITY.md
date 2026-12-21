@@ -28,10 +28,9 @@ session and are accepted as permanent for this repository:
   implementation is the intended deliverable, including the DOM UI and Web Worker transport.
 - **Modi target/weights/presets instead of source-repo Obama data:** requested with “instead of
   obama use modi image”. The Modi target and mask are intentional data customizations.
-- **256×256 preset resolution:** the user requested higher granularity; presets are generated with
-  the original algorithm, seed (`12345`), and the source-repo default proximity adjustment
-  (`13 / (256/128) = 6`). The original source-repo Obama assets and presets remain under
-  `tests/fixtures/source-repo` to verify algorithm parity.
+- **Preset granularity follows the source repo:** presets use the original 128×128 resolution,
+  original source images, seed (`12345`), and default proximity (`13`). The original source-repo
+  Obama assets and presets remain under `tests/fixtures/source-repo` to verify algorithm parity.
 
 The algorithm parity claims above are tested against the source-repo fixtures; these three items
 are recorded as accepted permanent differences by explicit user request.

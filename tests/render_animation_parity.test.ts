@@ -32,8 +32,8 @@ test("animated JFA renderer reference matches WebGL frame hashes across sim step
     if (frame < 6) sim.update(seeds, 512);
   }
   expect(hashes).toEqual([
-    "001bed8a561f7ce719732e8df10caa57cfedad6afc7b1da187b343c1b9ed0e3c",
-    "001bed8a561f7ce719732e8df10caa57cfedad6afc7b1da187b343c1b9ed0e3c",
-    "c32a3102fc1ed8b29f7c0c3faddb2a8bf7d56a4b160d16bac8c684ecb14acf36",
+    "44922a75e41d1a4ba5fb574fb5b706e74811bbe3d5dc423c4fe475e4c88bc9ca",
+    "44922a75e41d1a4ba5fb574fb5b706e74811bbe3d5dc423c4fe475e4c88bc9ca",
+    "b74313f8544a68b660aeaa179add70b63d1045ff677b8b5d59b2eb091ff61aa7",
   ]);
 });
