@@ -69,6 +69,9 @@
         }
         #topbar button:hover, .panel button:hover { background: #555; }
         #topbar label { display: inline-flex; align-items: center; gap: 4px; }
+        .speed-group { display: inline-flex; gap: 2px; }
+        .speed-btn { padding: 5px 6px !important; min-width: 32px; }
+        .speed-btn.active { background: #3d6a95 !important; border-color: #8fc4f5 !important; }
         .glow { animation: glow 1.5s ease-in-out infinite alternate; }
         @keyframes glow {
             from { box-shadow: 0 0 2px #1e78c8; border-color: #1e78c8; }
@@ -167,6 +170,12 @@
     <div id="topbar">
         <div id="transform-controls" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
             <button id="play-btn">play transformation</button>
+            <span class="speed-group" role="group" aria-label="transformation speed">
+                <button class="speed-btn" data-speed="1" title="normal speed">1×</button>
+                <button class="speed-btn" data-speed="2" title="2x speed">2×</button>
+                <button class="speed-btn" data-speed="4" title="4x speed">4×</button>
+                <button class="speed-btn" data-speed="8" title="8x speed">8×</button>
+            </span>
             <label><input type="checkbox" id="reverse-check"> reverse</label>
             <button id="save-gif-btn">save gif</button>
             <span class="sep"></span>

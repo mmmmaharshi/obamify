@@ -216,6 +216,7 @@ export class ObamifyApp {
   private currentPreset = 0;
   private reverse = false;
   private animate = true;
+  private animSpeed = 1;
   private frameCount = 0;
   private previewActive = false;
   private hasObamifiedOnce = false;
@@ -263,6 +264,7 @@ export class ObamifyApp {
     this.currentPreset = randomPreset;
     this.changeSim(this.presets[randomPreset], randomPreset);
     this.updatePresetUi();
+    this.updateSpeedUi();
     this.updateProgressUi();
   }
 
@@ -271,6 +273,12 @@ export class ObamifyApp {
       this.animate = true;
       this.sim.preparePlay(this.seeds, this.reverse);
       this.renderer.updateSeedPositions(this.seeds);
+    });
+    document.querySelectorAll<HTMLButtonElement>(".speed-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this.animSpeed = Math.max(1, parseInt(btn.dataset.speed || "1", 10));
+        this.updateSpeedUi();
+      });
     });
     $input("reverse-check").addEventListener("change", (e) => {
       this.reverse = (e.target as HTMLInputElement).checked;
@@ -696,6 +704,14 @@ export class ObamifyApp {
     this.updateTopUi();
   }
 
+  private updateSpeedUi(): void {
+    document.querySelectorAll<HTMLButtonElement>(".speed-btn").forEach((btn) => {
+      const active = parseInt(btn.dataset.speed || "1", 10) === this.animSpeed;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+  }
+
   private updateTopUi(): void {
     $input("reverse-check").checked = this.reverse;
     $button("save-gif-btn").textContent = this.reverse ? "save reverse gif" : "save gif";
@@ -937,7 +953,9 @@ export class ObamifyApp {
     } else {
       this.renderer.present();
       if (this.animate) {
-        this.sim.update(this.seeds, this.size[0]);
+        for (let i = 0; i < this.animSpeed; i++) {
+          this.sim.update(this.seeds, this.size[0]);
+        }
         this.renderer.updateSeedPositions(this.seeds);
       }
     }
