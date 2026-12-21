@@ -42,6 +42,8 @@ export function processGenetic(
   // Each cell only needs to know which source pixel it currently holds.
   const srcIdx = new Int32Array(n);
   const h = new Float64Array(n);
+  const w = new Int32Array(n);
+  for (let i = 0; i < n; i++) w[i] = weights[i];
   const srcX = new Uint16Array(n);
   const srcY = new Uint16Array(n);
   const srcR = new Uint8Array(n);
@@ -70,7 +72,7 @@ export function processGenetic(
       targetPixels[t],
       targetPixels[t + 1],
       targetPixels[t + 2],
-      weights[i],
+      w[i],
       settings.proximity_importance,
     );
   }
@@ -101,34 +103,24 @@ export function processGenetic(
       const tb = bpos * 3;
       const aIdx = srcIdx[apos];
       const bIdx = srcIdx[bpos];
-      const aOnBH = heuristic(
-        srcX[aIdx],
-        srcY[aIdx],
-        bx,
-        by,
-        srcR[aIdx],
-        srcG[aIdx],
-        srcB[aIdx],
-        targetPixels[tb],
-        targetPixels[tb + 1],
-        targetPixels[tb + 2],
-        weights[bpos],
-        prox,
-      );
-      const bOnAH = heuristic(
-        srcX[bIdx],
-        srcY[bIdx],
-        ax,
-        ay,
-        srcR[bIdx],
-        srcG[bIdx],
-        srcB[bIdx],
-        targetPixels[ta],
-        targetPixels[ta + 1],
-        targetPixels[ta + 2],
-        weights[apos],
-        prox,
-      );
+
+      let dx = srcX[aIdx] - bx;
+      let dy = srcY[aIdx] - by;
+      let spatial = dx * dx + dy * dy;
+      let dr = srcR[aIdx] - targetPixels[tb];
+      let dg = srcG[aIdx] - targetPixels[tb + 1];
+      let db = srcB[aIdx] - targetPixels[tb + 2];
+      let sp = spatial * prox;
+      const aOnBH = (dr * dr + dg * dg + db * db) * w[bpos] + sp * sp;
+
+      dx = srcX[bIdx] - ax;
+      dy = srcY[bIdx] - ay;
+      spatial = dx * dx + dy * dy;
+      dr = srcR[bIdx] - targetPixels[ta];
+      dg = srcG[bIdx] - targetPixels[ta + 1];
+      db = srcB[bIdx] - targetPixels[ta + 2];
+      sp = spatial * prox;
+      const bOnAH = (dr * dr + dg * dg + db * db) * w[apos] + sp * sp;
       const improvementA = h[apos] - bOnAH;
       const improvementB = h[bpos] - aOnBH;
       if (improvementA + improvementB > 0) {

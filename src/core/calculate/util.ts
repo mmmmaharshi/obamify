@@ -41,7 +41,7 @@ export function defaultGenerationSettings(id: string, name: string): GenerationS
     proximity_importance: 13,
     algorithm: "genetic",
     id,
-    sidelen: 128,
+    sidelen: 256,
     custom_target: null,
     target_crop_scale: { x: 0.0, y: 0.0, scale: 1.0 },
     source_crop_scale: { x: 0.0, y: 0.0, scale: 1.0 },
@@ -136,5 +136,6 @@ export function unprocessedFromImage(name: string, img: RgbImage): UnprocessedPr
 }
 
 export function adjustProximity(proximity: number, sidelen: number): number {
-  return toI64(f32(f32(proximity) / f32(f32(sidelen) / f32(128.0))));
+  const scale = f32(f32(sidelen) / f32(128.0));
+  return toI64(f32(f32(proximity) / f32(scale * scale)));
 }

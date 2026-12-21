@@ -69,15 +69,31 @@ export class Rand {
 
   nextU32(): number {
     let lo = (this.lo + C_ADD_LO) >>> 0;
-    let carry = lo < this.lo ? 1 : 0;
+    const carry = lo < this.lo ? 1 : 0;
     let hi = (this.hi + C_ADD_HI + carry) >>> 0;
     this.lo = lo;
     this.hi = hi;
-    // (value * (C_U32_XOR ^ value)) >> 32
+    // (value * (C_U32_XOR ^ value)) >> 32, computed without allocating.
     const xlo = (lo ^ C_U32_XOR_LO) >>> 0;
     const xhi = (hi ^ C_U32_XOR_HI) >>> 0;
-    const r = mul64(lo, hi, xlo, xhi);
-    return r[1];
+    const a0 = lo & 0xffff;
+    const a1 = lo >>> 16;
+    const b0 = xlo & 0xffff;
+    const b1 = xlo >>> 16;
+    const p00 = a0 * b0;
+    const p01 = a0 * b1;
+    const p10 = a1 * b0;
+    const p11 = a1 * b1;
+    const mid = (p00 >>> 16) + (p01 & 0xffff) + (p10 & 0xffff);
+    return (
+      (p11 +
+        (p01 >>> 16) +
+        (p10 >>> 16) +
+        (mid >>> 16) +
+        Math.imul(lo, xhi) +
+        Math.imul(hi, xlo)) >>>
+      0
+    );
   }
 
   nextU64(): [number, number] {
@@ -88,10 +104,25 @@ export class Rand {
     this.hi = hi;
     const xlo = (lo ^ C_U64_XOR_LO) >>> 0;
     const xhi = (hi ^ C_U64_XOR_HI) >>> 0;
-    const r = mul64(lo, hi, xlo, xhi);
-    lo = r[0];
-    hi = r[1];
-    return [(lo ^ hi) >>> 0, hi];
+    const a0 = lo & 0xffff;
+    const a1 = lo >>> 16;
+    const b0 = xlo & 0xffff;
+    const b1 = xlo >>> 16;
+    const p00 = a0 * b0;
+    const p01 = a0 * b1;
+    const p10 = a1 * b0;
+    const p11 = a1 * b1;
+    const mid = (p00 >>> 16) + (p01 & 0xffff) + (p10 & 0xffff);
+    const rlo = (((mid & 0xffff) << 16) | (p00 & 0xffff)) >>> 0;
+    const rhi =
+      (p11 +
+        (p01 >>> 16) +
+        (p10 >>> 16) +
+        (mid >>> 16) +
+        Math.imul(lo, xhi) +
+        Math.imul(hi, xlo)) >>>
+      0;
+    return [(rlo ^ rhi) >>> 0, rhi];
   }
 
   nextU16(): number {
@@ -100,6 +131,7 @@ export class Rand {
 
   genRangeU32(start: number, end: number): number {
     const len = (end - start) >>> 0;
+    if ((len & (len - 1)) === 0) return ((this.nextU32() & (len - 1)) + start) >>> 0;
     return ((this.nextU32() % len) + start) >>> 0;
   }
 

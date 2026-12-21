@@ -33,7 +33,7 @@ import { Renderer } from "./renderer.ts";
 
 const DEFAULT_RESOLUTION = 1024;
 const PRESET_NAMES = ["wisetree", "blackhole", "cat", "cat2", "colorful"];
-const PRESET_STORAGE_KEY = "obamify_presets_v1";
+const PRESET_STORAGE_KEY = "obamify_presets_v2";
 const OBAMIFIED_STORAGE_KEY = "obamify_has_obamified_once_v1";
 
 function $(id: string): HTMLElement {
