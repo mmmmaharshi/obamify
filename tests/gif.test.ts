@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { test, expect } from "bun:test";
 import { GifEncoder } from "../src/app/gif_recorder.ts";
 
@@ -92,7 +93,7 @@ test("GIF encoder writes valid, lossless LZW frames across dictionary growth/res
   const indices = new Uint8Array(size * size);
   let s = 12345;
   for (let i = 0; i < indices.length; i++) {
-    s = (s * 1103515245 + 12345) >>> 0;
+    s = (Math.imul(s, 1103515245) + 12345) >>> 0;
     indices[i] = (s >>> 16) & 0xff;
   }
   const enc = new GifEncoder(size, size, palette);
@@ -103,6 +104,24 @@ test("GIF encoder writes valid, lossless LZW frames across dictionary growth/res
   expect(gif[gif.length - 1]).toBe(0x3b);
   const decoded = decodeFirstGifFrame(gif);
   expect(Array.from(decoded)).toEqual(Array.from(indices));
+});
+
+test("GIF bytes match the Rust gif crate byte-for-byte", () => {
+  const size = 64;
+  const palette = new Uint8Array(768);
+  for (let i = 0; i < 768; i++) palette[i] = i & 0xff;
+  const indices = new Uint8Array(size * size);
+  let s = 12345;
+  for (let i = 0; i < indices.length; i++) {
+    s = (Math.imul(s, 1103515245) + 12345) >>> 0;
+    indices[i] = (s >>> 16) & 0xff;
+  }
+  const enc = new GifEncoder(size, size, palette);
+  enc.writeFrame(indices, 8);
+  const gif = enc.finish();
+  expect(createHash("sha256").update(gif).digest("hex")).toBe(
+    "d8c40e7c9e8b23228f521dbefa2769c2170fc7e794c7d6c13bd544cce7ae3d6e",
+  );
 });
 
 test("GIF encoder picks the dynamic minimum code size used by the Rust gif crate", async () => {

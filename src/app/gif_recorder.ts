@@ -321,6 +321,9 @@ function lzwEncode(data: Uint8Array): Uint8Array {
   let codeSize = minCodeSize + 1;
   const writer = new BitWriter();
   let dict = new Map<number, number>();
+  // weezl stores up to 16 successors per prefix in a small node, then drops
+  // the 17th while converting to its full table. Mirror that for byte parity.
+  const childCount = new Uint16Array(4097);
   writer.write(clearCode, codeSize);
   if (data.length > 0) {
     let prefix = data[0];
@@ -333,15 +336,25 @@ function lzwEncode(data: Uint8Array): Uint8Array {
         continue;
       }
       writer.write(prefix, codeSize);
-      if (next < 4096) {
-        dict.set(key, next);
+      if (next <= 4096) {
+        const count = childCount[prefix];
+        if (count < 16) {
+          dict.set(key, next);
+          childCount[prefix] = count + 1;
+        } else if (count === 16) {
+          childCount[prefix] = 17;
+        } else {
+          dict.set(key, next);
+        }
         next++;
-        if (next === (1 << codeSize) + 1 && codeSize < 12) codeSize++;
-      } else {
-        writer.write(clearCode, codeSize);
-        dict = new Map();
-        next = clearCode + 2;
-        codeSize = minCodeSize + 1;
+        if (next > 1 << codeSize && codeSize < 12) codeSize++;
+        if (next > 4096) {
+          writer.write(clearCode, codeSize);
+          dict = new Map();
+          childCount.fill(0);
+          next = clearCode + 2;
+          codeSize = minCodeSize + 1;
+        }
       }
       prefix = k;
     }
