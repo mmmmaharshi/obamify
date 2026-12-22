@@ -360,33 +360,6 @@ export class Renderer {
     gl.bindTexture(gl.TEXTURE_2D, null);
   }
 
-  updateColors(colors: SeedColor[]): void {
-    if (!this.colorLookupTex) return;
-    const gl = this.gl;
-    const texHeight = Math.max(1, Math.ceil(this.seedCount / 1024));
-    const colorData = new Float32Array(1024 * texHeight * 4);
-    for (let i = 0; i < colors.length; i++) {
-      const rgba = colors[i].rgba;
-      colorData[i * 4] = rgba[0];
-      colorData[i * 4 + 1] = rgba[1];
-      colorData[i * 4 + 2] = rgba[2];
-      colorData[i * 4 + 3] = rgba[3];
-    }
-    gl.bindTexture(gl.TEXTURE_2D, this.colorLookupTex);
-    gl.texSubImage2D(
-      gl.TEXTURE_2D,
-      0,
-      0,
-      0,
-      1024,
-      texHeight,
-      gl.RGBA,
-      gl.FLOAT,
-      colorData,
-    );
-    gl.bindTexture(gl.TEXTURE_2D, null);
-  }
-
   setPreview(width: number, height: number, rgb: Uint8Array): void {
     this.preview = { width, height, data: rgb };
     this.previewDirty = true;

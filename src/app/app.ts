@@ -19,13 +19,7 @@ import {
   blendRgbImages,
   ensureReasonableSize,
 } from "../core/image.ts";
-import { f32, clamp } from "../core/f32.ts";
-import {
-  DrawingSimulation,
-  initPixelData,
-  type PixelData,
-} from "../core/calculate/drawing_process.ts";
-import { initCanvas as initCanvasSim, initImage, Sim, type SeedColor, type SeedPos } from "./morph_sim.ts";
+import { initImage, Sim, type SeedColor, type SeedPos } from "./morph_sim.ts";
 import {
   encodeActiveColors,
   GIF_FRAMERATE,
@@ -334,15 +328,6 @@ export class ObamifyApp {
   private frameCount = 0;
   private previewActive = false;
   private hasObamifiedOnce = false;
-  private mode: "transform" | "draw" = "transform";
-  private drawingColor: [number, number, number, number] = [0, 0, 0, 0.5];
-  private drawingColorIndex = 0;
-  private pixelData: PixelData[] = [];
-  private drawingId = 0;
-  private strokeCount = 0;
-  private drawPointerDown = false;
-  private lastDrawPos: [number, number] | null = null;
-  private blankImg: RgbImage | null = null;
 
   private worker: Worker | null = null;
   private inbox: ProgressMsg[] = [];
@@ -424,48 +409,6 @@ export class ObamifyApp {
       $("preset-menu").hidden = true;
     });
     $button("new-image-btn").addEventListener("click", () => this.onNewImage());
-    $button("draw-btn").addEventListener("click", () => {
-      void this.enterDrawMode();
-    });
-    $button("draw-transform-btn").addEventListener("click", () => this.exitDrawMode());
-    $button("draw-reset-btn").addEventListener("click", () => this.initCanvasDrawing());
-    document.querySelectorAll<HTMLButtonElement>(".color-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        this.setDrawingColorIndex(parseInt(btn.dataset.index || "0", 10));
-      });
-    });
-    window.addEventListener("keydown", (e) => {
-      if (this.mode !== "draw") return;
-      if (e.key >= "1" && e.key <= "5") {
-        this.setDrawingColorIndex(parseInt(e.key, 10) - 1);
-      }
-    });
-    this.canvas.addEventListener("pointerdown", (e) => {
-      if (this.mode !== "draw" || e.button !== 0) return;
-      const p = this.mapPointerToImage(e);
-      if (!p) return;
-      this.drawPointerDown = true;
-      this.canvas.setPointerCapture(e.pointerId);
-      this.drawAt(this.lastDrawPos, p);
-      this.lastDrawPos = p;
-    });
-    this.canvas.addEventListener("pointermove", (e) => {
-      if (this.mode !== "draw" || !this.drawPointerDown) return;
-      const p = this.mapPointerToImage(e);
-      if (!p) return;
-      this.drawAt(this.lastDrawPos, p);
-      this.lastDrawPos = p;
-    });
-    const endDraw = () => {
-      this.drawPointerDown = false;
-      this.lastDrawPos = null;
-    };
-    this.canvas.addEventListener("pointerup", endDraw);
-    this.canvas.addEventListener("pointercancel", endDraw);
-    this.canvas.addEventListener("pointerleave", () => {
-      if (!this.drawPointerDown) this.lastDrawPos = null;
-    });
-
     const fileInput = $input("file-input");
     fileInput.addEventListener("change", async () => {
       const file = fileInput.files?.[0];
@@ -580,181 +523,6 @@ export class ObamifyApp {
     this.errorMessage = msg;
     $("error-text").textContent = msg;
     $("error-modal").hidden = false;
-  }
-
-  private setDrawingColorIndex(index: number): void {
-    const colors: [number, number, number, number][] = [
-      [0, 0, 0, 0.5],
-      [0x86 / 255, 0xd9 / 255, 0xe3 / 255, 0.5],
-      [0x38 / 255, 0x32 / 255, 0x32 / 255, 0.5],
-      [0xd4 / 255, 0x99 / 255, 0x76 / 255, 0.5],
-      [0x79 / 255, 0x30 / 255, 0x25 / 255, 0.5],
-    ];
-    if (index < 0 || index >= colors.length) return;
-    this.drawingColorIndex = index;
-    this.drawingColor = colors[index];
-    document.querySelectorAll<HTMLButtonElement>(".color-btn").forEach((btn) => {
-      btn.classList.toggle(
-        "active",
-        parseInt(btn.dataset.index || "0", 10) === index,
-      );
-    });
-  }
-
-  private async enterDrawMode(): Promise<void> {
-    this.mode = "draw";
-    $("transform-controls").style.display = "none";
-    $("draw-controls").hidden = false;
-    this.canvas.classList.add("drawing");
-    try {
-      if (!this.blankImg) {
-        const bytes = new Uint8Array(
-          await (await fetch("assets/blank.png")).arrayBuffer(),
-        );
-        this.blankImg = await decodePng(bytes);
-      }
-      if (this.mode !== "draw") return;
-      this.initCanvasDrawing();
-    } catch (err) {
-      this.showError(err instanceof Error ? err.message : String(err));
-      this.exitDrawMode();
-    }
-  }
-
-  private initCanvasDrawing(): void {
-    if (!this.blankImg) return;
-    this.resizeRenderer([DEFAULT_RESOLUTION, DEFAULT_RESOLUTION]);
-    const blank = this.blankImg;
-    const settings = defaultGenerationSettings(crypto.randomUUID(), "canvas");
-    const source = {
-      name: "canvas",
-      width: blank.width,
-      height: blank.height,
-      source_img: blank.data.slice(),
-    };
-    const [seedCount, seeds, colors, sim] = initCanvasSim(this.size[0], source);
-    this.applySimInit(seedCount, seeds, colors, sim);
-    const frameCount = this.frameCount;
-    this.pixelData = initPixelData(frameCount);
-    this.strokeCount = 0;
-    this.drawPointerDown = false;
-    this.lastDrawPos = null;
-    this.setDrawingColorIndex(this.drawingColorIndex);
-    this.animate = true;
-    this.drawingId += 1;
-    const myId = this.drawingId;
-    const drawingSim = new DrawingSimulation(
-      source,
-      settings,
-      (msg) => {
-        if (this.drawingId !== myId) return;
-        if (msg.type === "update_assignments") {
-          this.sim.setAssignments(msg.assignments, this.size[0]);
-        } else if (msg.type === "error") {
-          this.showError(msg.message);
-        }
-      },
-      () => this.colors,
-      () => this.pixelData,
-      frameCount,
-      () => this.drawingId !== myId || this.mode !== "draw",
-    );
-    const CHUNK_SWAPS = 65536;
-    const step = () => {
-      if (this.drawingId !== myId || this.mode !== "draw") return;
-      try {
-        drawingSim.advance(CHUNK_SWAPS);
-      } catch (err) {
-        this.showError(err instanceof Error ? err.message : String(err));
-        return;
-      }
-      setTimeout(step, 0);
-    };
-    setTimeout(step, 0);
-  }
-
-  private exitDrawMode(): void {
-    this.drawingId += 1;
-    this.mode = "transform";
-    this.drawPointerDown = false;
-    this.lastDrawPos = null;
-    this.canvas.classList.remove("drawing");
-    $("draw-controls").hidden = true;
-    $("transform-controls").style.display = "flex";
-    this.animate = true;
-    this.changeSim(this.presets[0], 0);
-  }
-
-  private mapPointerToImage(e: PointerEvent): [number, number] | null {
-    const rect = this.canvas.getBoundingClientRect();
-    const scale = Math.min(
-      rect.width / this.size[0],
-      rect.height / this.size[1],
-    );
-    const dispW = this.size[0] * scale;
-    const dispH = this.size[1] * scale;
-    const offX = rect.left + (rect.width - dispW) / 2;
-    const offY = rect.top + (rect.height - dispH) / 2;
-    const imgX = (e.clientX - offX) / scale;
-    const imgY = (e.clientY - offY) / scale;
-    if (imgX < 0 || imgY < 0 || imgX >= this.size[0] || imgY >= this.size[1]) {
-      return null;
-    }
-    return [imgX, imgY];
-  }
-
-  private pointToLineDist(
-    px: number,
-    py: number,
-    x0: number,
-    y0: number,
-    x1: number,
-    y1: number,
-  ): number {
-    const dx = x1 - x0;
-    const dy = y1 - y0;
-    if (dx === 0.0 && dy === 0.0) {
-      return f32(Math.hypot(px - x0, py - y0));
-    }
-    const t =
-      ((px - x0) * dx + (py - y0) * dy) / (dx * dx + dy * dy);
-    if (t < 0.0) return f32(Math.hypot(px - x0, py - y0));
-    if (t > 1.0) return f32(Math.hypot(px - x1, py - y1));
-    const projX = x0 + t * dx;
-    const projY = y0 + t * dy;
-    return f32(Math.hypot(px - projX, py - projY));
-  }
-
-  private drawAt(lastMousePos: [number, number] | null, mousepos: [number, number]): void {
-    const strokeId = lastMousePos === null ? ++this.strokeCount : this.strokeCount;
-    const color = this.drawingColor;
-    const isBlack =
-      color[0] === 0.0 && color[1] === 0.0 && color[2] === 0.0 && color[3] === 0.5;
-    const thickness = isBlack ? 30.0 : 50.0;
-    const transition = 10.0;
-    const last = lastMousePos ?? mousepos;
-    for (let i = 0; i < this.seeds.length; i++) {
-      const sx = this.seeds[i].x;
-      const sy = this.seeds[i].y;
-      const dist = this.pointToLineDist(sx, sy, last[0], last[1], mousepos[0], mousepos[1]);
-      if (dist < thickness + transition) {
-        const alpha =
-          clamp((thickness + transition - dist) / transition, 0.0, 1.0) * color[3];
-        const blend = (c1: number, c2: number, a: number) => (1.0 - a) * c1 + a * c2;
-        const rgba = this.colors[i].rgba;
-        rgba[0] = blend(rgba[0], color[0], alpha);
-        rgba[1] = blend(rgba[1], color[1], alpha);
-        rgba[2] = blend(rgba[2], color[2], alpha);
-        const cell = this.sim.cells[i];
-        cell.age = 0;
-        cell.dst_force = f32(
-          f32(0.05) + f32(Math.sqrt(f32(f32(strokeId) * f32(0.004)))),
-        );
-        cell.stroke_id = strokeId;
-        this.pixelData[i] = { stroke_id: strokeId, last_edited: this.frameCount };
-      }
-    }
-    this.renderer.updateColors(this.colors);
   }
 
   private applySimInit(

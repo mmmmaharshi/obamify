@@ -15,7 +15,6 @@ following are verified directly against the source repo or a Rust reference impl
 | Morph simulation | Same f32 arithmetic and update order; bit-exact source-repo fixture positions. |
 | NeuQuant palette / indices | Exact match against `color_quant` 1.1.0 (`tests/core.test.ts`). |
 | GIF encoder | Byte-for-byte match against `gif` 0.13.3 + `weezl` for the fixed test frame, including the weezl simple-node conversion behavior (`tests/gif.test.ts`). |
-| Drawing mode | Ported `drawing_process.rs` plus browser drawing UI; generation work is chunked and yields to the browser between swap chunks, with equivalence to the synchronous step tested (`tests/drawing.test.ts`). |
 | Renderer | CPU JFA/shade reference matches WebGL2 hashes for synthetic and animated frames at simulation steps 0, 3, and 6 (`tests/render_parity.test.ts`, `tests/render_animation_parity.test.ts`, and `bun run parity:browser`). |
 
 ## Recorded user acceptance of permanent divergences
@@ -50,8 +49,10 @@ are recorded as accepted permanent differences by explicit user request.
   lossless and transparent fixtures (including hidden RGB under alpha).
 - **Worker transport / UI / packaging**: the original egui desktop app and native packaging are
   replaced by a pure-TS browser app with DOM UI and Web Workers. Command/message serialization and
-  packaging differ while all ported algorithms and drawing mode match; the original source-repo
+  packaging differ while all ported transformation algorithms match; the original source-repo
   fixtures verify algorithm behavior against the Rust implementation.
 - **Preset persistence**: presets are stored in IndexedDB with structured-clone typed arrays (no
   base64 bloat), a localStorage fallback, and a visible error if both fail instead of silently
   dropping saves. Verified by `bun run parity:browser`.
+- **Drawing/edit mode removed**: the user requested removal of edit/drawing mode from the app and
+  codebase; it is not part of this repository anymore.

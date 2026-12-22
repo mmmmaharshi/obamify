@@ -368,18 +368,3 @@ export function initImage(
   for (const cell of sim.cells) cell.dst_force = f32(0.13);
   return [seedsN, seeds, colors, sim];
 }
-
-export function initCanvas(
-  sidelen: number,
-  source: { name: string; width: number; height: number; source_img: Uint8Array },
-): [number, SeedPos[], SeedColor[], Sim] {
-  const pixels = { width: source.width, height: source.height, data: source.source_img };
-  const [seeds, colors, seedsN] = initColors(sidelen, pixels);
-  const sim = new Sim(source.name);
-  sim.cells = Array.from({ length: seedsN }, () => new CellBody());
-  const n = source.width * source.height;
-  const assignments = new Array<number>(n);
-  for (let i = 0; i < n; i++) assignments[i] = i;
-  sim.setAssignments(assignments, sidelen);
-  return [seedsN, seeds, colors, sim];
-}

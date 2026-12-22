@@ -236,21 +236,6 @@ try {
   if (!errorShown) throw new Error("save failure did not show an error");
   console.log("ok persistence failure warning");
 
-  await send("Page.navigate", { url: `http://127.0.0.1:${port}/#dev` });
-  for (let i = 0; i < 100; i++) {
-    if (await evaluate("!!window.obamifyApp")) break;
-    await Bun.sleep(100);
-  }
-  const drawOk = await evaluate(`(async () => {
-    const app = window.obamifyApp;
-    await app.enterDrawMode();
-    await new Promise(r => setTimeout(r, 300));
-    const ok = app.mode === "draw" && app.seeds.length === 16384;
-    app.exitDrawMode();
-    return ok && app.mode === "transform";
-  })()`);
-  if (!drawOk) throw new Error("drawing mode failed to initialize/exit");
-  console.log("ok drawing mode chunked loop");
 } finally {
   ws?.close();
   chrome.kill();
