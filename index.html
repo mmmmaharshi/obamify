@@ -68,6 +68,7 @@
             cursor: pointer;
         }
         #topbar button:hover, .panel button:hover { background: #555; }
+        #topbar button:disabled { opacity: 0.45; cursor: default; }
         #topbar label { display: inline-flex; align-items: center; gap: 4px; }
         .speed-group { display: inline-flex; gap: 2px; }
         .speed-btn { padding: 5px 6px !important; min-width: 32px; }
@@ -170,6 +171,7 @@
     <div id="topbar">
         <div id="transform-controls" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
             <button id="play-btn">play transformation</button>
+            <button id="pause-btn">pause transformation</button>
             <span class="speed-group" role="group" aria-label="transformation speed">
                 <button class="speed-btn" data-speed="1" title="normal speed">1×</button>
                 <button class="speed-btn" data-speed="2" title="2x speed">2×</button>

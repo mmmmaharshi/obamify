@@ -188,6 +188,18 @@ try {
     console.log(`ok render animation frame ${i * 3}`);
   }
 
+  const pauseOk = await evaluate(`(() => {
+    const app = window.obamifyApp;
+    document.getElementById("pause-btn").click();
+    const paused = !app.animate && app.paused &&
+      document.getElementById("pause-btn").disabled &&
+      document.getElementById("play-btn").textContent.includes("resume");
+    document.getElementById("play-btn").click();
+    return paused && app.animate && !app.paused;
+  })()`);
+  if (!pauseOk) throw new Error("play/pause controls failed");
+  console.log("ok play/pause controls");
+
   // IndexedDB persistence survives reload, and failures are surfaced rather than silent.
   const savedCount = await evaluate(`(async () => {
     const app = window.obamifyApp;

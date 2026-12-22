@@ -324,6 +324,7 @@ export class ObamifyApp {
   private currentPreset = 0;
   private reverse = false;
   private animate = true;
+  private paused = false;
   private animSpeed = 1;
   private frameCount = 0;
   private previewActive = false;
@@ -378,9 +379,23 @@ export class ObamifyApp {
 
   private bindUi(): void {
     $button("play-btn").addEventListener("click", () => {
+      if (this.paused) {
+        this.paused = false;
+        this.animate = true;
+        this.updateTopUi();
+        return;
+      }
+      this.paused = false;
       this.animate = true;
       this.sim.preparePlay(this.seeds, this.reverse);
       this.renderer.updateSeedPositions(this.seeds);
+      this.updateTopUi();
+    });
+    $button("pause-btn").addEventListener("click", () => {
+      if (!this.animate) return;
+      this.animate = false;
+      this.paused = true;
+      this.updateTopUi();
     });
     document.querySelectorAll<HTMLButtonElement>(".speed-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -543,6 +558,7 @@ export class ObamifyApp {
   private changeSim(preset: Preset, index: number): void {
     const [seedCount, seeds, colors, sim] = initImage(this.size[0], preset);
     sim.preparePlay(seeds, this.reverse);
+    this.paused = false;
     this.applySimInit(seedCount, seeds, colors, sim);
     this.currentPreset = index;
     this.updatePresetUi();
@@ -849,6 +865,10 @@ export class ObamifyApp {
 
   private updateTopUi(): void {
     $input("reverse-check").checked = this.reverse;
+    const playBtn = $button("play-btn");
+    playBtn.textContent = this.paused ? "resume transformation" : "play transformation";
+    const pauseBtn = $button("pause-btn");
+    pauseBtn.disabled = !this.animate || this.gif.status === "recording";
     $button("save-gif-btn").textContent = this.reverse ? "save reverse gif" : "save gif";
     const newBtn = $button("new-image-btn");
     if (!this.hasObamifiedOnce) newBtn.classList.add("glow");
@@ -981,6 +1001,7 @@ export class ObamifyApp {
       this.gif.status = "complete";
       this.animate = false;
       this.updateGifModal();
+      this.updateTopUi();
       const link = document.getElementById("rfd-output") as HTMLAnchorElement | null;
       if (link) link.click();
     } catch (err) {
