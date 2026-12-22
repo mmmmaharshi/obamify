@@ -883,7 +883,8 @@ var JpegImage = (function jpegImage() {
         if (!this.upsampled[ci]) this.upsampled[ci] = this.getUpsampledLines(this.components[ci], {});
       }
       var c1 = this.upsampled[0], c2 = this.upsampled[1], c3 = this.upsampled[2], c4 = this.upsampled[3];
-      var data = new Uint8Array(width * height * this.components.length);
+      var outChannels = this.components.length === 4 ? 3 : this.components.length;
+      var data = new Uint8Array(width * height * outChannels);
       var offset = 0;
       if (this.components.length === 1) {
         for (var y = 0; y < height; y++) {
@@ -919,19 +920,28 @@ var JpegImage = (function jpegImage() {
         return data;
       }
       if (this.components.length === 4) {
+        var mul = function(a,b){var t=a*b+128;return ((t+(t>>8))>>8)&255;};
+        var ycck = !!(this.adobe && this.adobe.transformCode === 2);
         for (y = 0; y < height; y++) {
           for (x = 0; x < width; x++) {
-            var Y4 = c1[y][x], Cb4 = c2[y][x], Cr4 = c3[y][x], K4 = c4[y][x];
-            var cr4 = Cr4 - 128, cb4 = Cb4 - 128;
-            var y04 = Y4 * 16384 + 8191;
-            var R4 = (y04 + cr4 * 22970) >> 14;
-            var G4 = (y04 + cr4 * -11700 + cb4 * -5638) >> 14;
-            var B4 = (y04 + cb4 * 29032) >> 14;
-            R4 = R4 < 0 ? 0 : R4 > 255 ? 255 : R4;
-            G4 = G4 < 0 ? 0 : G4 > 255 ? 255 : G4;
-            B4 = B4 < 0 ? 0 : B4 > 255 ? 255 : B4;
-            var mul = function(a,b){var t=a*b+128;return ((t+(t>>8))>>8)&255;};
-            data[offset++] = mul(R4, K4); data[offset++] = mul(G4, K4); data[offset++] = mul(B4, K4);
+            var C4 = c1[y][x], M4 = c2[y][x], Y4 = c3[y][x], K4 = c4[y][x];
+            if (!ycck) {
+              data[offset++] = mul(C4, K4);
+              data[offset++] = mul(M4, K4);
+              data[offset++] = mul(Y4, K4);
+            } else {
+              var cr4 = M4 - 128, cb4 = Y4 - 128;
+              var y04 = C4 * 16384 + 8191;
+              var R4 = (y04 + cr4 * 22970) >> 14;
+              var G4 = (y04 + cr4 * -11700 + cb4 * -5638) >> 14;
+              var B4 = (y04 + cb4 * 29032) >> 14;
+              R4 = R4 < 0 ? 0 : R4 > 255 ? 255 : R4;
+              G4 = G4 < 0 ? 0 : G4 > 255 ? 255 : G4;
+              B4 = B4 < 0 ? 0 : B4 > 255 ? 255 : B4;
+              data[offset++] = mul(255 - R4, K4);
+              data[offset++] = mul(255 - G4, K4);
+              data[offset++] = mul(255 - B4, K4);
+            }
           }
         }
         return data;
@@ -978,15 +988,9 @@ var JpegImage = (function jpegImage() {
         case 4:
           for (y = 0; y < height; y++) {
             for (x = 0; x < width; x++) {
-              C = data[i++];
-              M = data[i++];
-              Y = data[i++];
-              K = data[i++];
-
-              R = 255 - clampTo8bit(C * (1 - K / 255) + K);
-              G = 255 - clampTo8bit(M * (1 - K / 255) + K);
-              B = 255 - clampTo8bit(Y * (1 - K / 255) + K);
-
+              R = data[i++];
+              G = data[i++];
+              B = data[i++];
               imageDataArray[j++] = R;
               imageDataArray[j++] = G;
               imageDataArray[j++] = B;

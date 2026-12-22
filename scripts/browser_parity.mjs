@@ -187,6 +187,70 @@ try {
     }
     console.log(`ok render animation frame ${i * 3}`);
   }
+
+  // IndexedDB persistence survives reload, and failures are surfaced rather than silent.
+  const savedCount = await evaluate(`(async () => {
+    const app = window.obamifyApp;
+    app.presets.splice(0, 1);
+    await app.saveState();
+    return app.presets.length;
+  })()`);
+  await send("Page.navigate", { url: `http://127.0.0.1:${port}/#dev` });
+  let reloadedCount = -1;
+  for (let i = 0; i < 100; i++) {
+    reloadedCount = await evaluate(
+      "window.obamifyApp ? window.obamifyApp.presets.length : -1",
+    );
+    if (reloadedCount >= 0) break;
+    await Bun.sleep(100);
+  }
+  if (reloadedCount !== savedCount) {
+    throw new Error(`persistence mismatch: saved ${savedCount}, loaded ${reloadedCount}`);
+  }
+  console.log(`ok persistence reload (${reloadedCount} presets)`);
+
+  const fallbackOk = await evaluate(`(async () => {
+    const app = window.obamifyApp;
+    const origOpen = indexedDB.open.bind(indexedDB);
+    indexedDB.open = () => { throw new Error("blocked"); };
+    localStorage.removeItem("${"obamify_presets_v2"}");
+    await app.saveState();
+    indexedDB.open = origOpen;
+    return localStorage.getItem("obamify_presets_v2") !== null;
+  })()`);
+  if (!fallbackOk) throw new Error("localStorage fallback did not save presets");
+  console.log("ok persistence localStorage fallback");
+
+  const errorShown = await evaluate(`(async () => {
+    const app = window.obamifyApp;
+    const origOpen = indexedDB.open.bind(indexedDB);
+    const origSet = Storage.prototype.setItem;
+    indexedDB.open = () => { throw new Error("blocked"); };
+    Storage.prototype.setItem = () => { throw new Error("quota exceeded"); };
+    await app.saveState();
+    indexedDB.open = origOpen;
+    Storage.prototype.setItem = origSet;
+    return !document.getElementById("error-modal").hidden &&
+      document.getElementById("error-text").textContent.includes("failed to save presets");
+  })()`);
+  if (!errorShown) throw new Error("save failure did not show an error");
+  console.log("ok persistence failure warning");
+
+  await send("Page.navigate", { url: `http://127.0.0.1:${port}/#dev` });
+  for (let i = 0; i < 100; i++) {
+    if (await evaluate("!!window.obamifyApp")) break;
+    await Bun.sleep(100);
+  }
+  const drawOk = await evaluate(`(async () => {
+    const app = window.obamifyApp;
+    await app.enterDrawMode();
+    await new Promise(r => setTimeout(r, 300));
+    const ok = app.mode === "draw" && app.seeds.length === 16384;
+    app.exitDrawMode();
+    return ok && app.mode === "transform";
+  })()`);
+  if (!drawOk) throw new Error("drawing mode failed to initialize/exit");
+  console.log("ok drawing mode chunked loop");
 } finally {
   ws?.close();
   chrome.kill();

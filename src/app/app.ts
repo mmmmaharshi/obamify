@@ -80,6 +80,114 @@ function base64ToBytes(s: string): Uint8Array {
   return out;
 }
 
+const STATE_DB_NAME = "obamify_state_v1";
+const STATE_STORE = "state";
+const STATE_PRESETS_KEY = "presets";
+
+function openStateDb(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === "undefined") return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(STATE_DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(STATE_STORE)) {
+          req.result.createObjectStore(STATE_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+function idbGet<T>(db: IDBDatabase, key: string): Promise<T | undefined> {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STATE_STORE, "readonly");
+    const req = tx.objectStore(STATE_STORE).get(key);
+    req.onsuccess = () => resolve(req.result as T | undefined);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function idbPut(db: IDBDatabase, key: string, value: unknown): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STATE_STORE, "readwrite");
+    tx.objectStore(STATE_STORE).put(value, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("transaction aborted"));
+  });
+}
+
+function storedPresetsToPresets(stored: unknown): Preset[] | null {
+  if (!Array.isArray(stored) || stored.length === 0) return null;
+  const presets: Preset[] = [];
+  for (const p of stored as any[]) {
+    const inner = p?.inner;
+    if (
+      !inner ||
+      typeof inner.name !== "string" ||
+      !Number.isFinite(inner.width) ||
+      !Number.isFinite(inner.height) ||
+      inner.width <= 0 ||
+      inner.height <= 0 ||
+      !Array.isArray(p.assignments)
+    ) {
+      return null;
+    }
+    let sourceImg: Uint8Array;
+    if (inner.source_img instanceof Uint8Array) {
+      sourceImg = inner.source_img;
+    } else if (typeof inner.source === "string") {
+      sourceImg = base64ToBytes(inner.source);
+    } else if (Array.isArray(inner.source_img)) {
+      sourceImg = Uint8Array.from(inner.source_img);
+    } else {
+      return null;
+    }
+    if (sourceImg.length !== inner.width * inner.height * 3) return null;
+    presets.push({
+      inner: {
+        name: inner.name,
+        width: inner.width,
+        height: inner.height,
+        source_img: sourceImg,
+      },
+      assignments: p.assignments as number[],
+    });
+  }
+  return presets;
+}
+
+async function loadStoredPresets(): Promise<Preset[] | null> {
+  const db = await openStateDb();
+  if (db) {
+    try {
+      const stored = await idbGet<unknown>(db, STATE_PRESETS_KEY);
+      const presets = storedPresetsToPresets(stored);
+      if (presets) {
+        db.close();
+        return presets;
+      }
+    } catch {
+      // fall through to legacy localStorage
+    }
+    db.close();
+  }
+  try {
+    const saved = localStorage.getItem(PRESET_STORAGE_KEY);
+    if (saved) {
+      const presets = storedPresetsToPresets(JSON.parse(saved));
+      if (presets) return presets;
+    }
+  } catch {
+    // ignore broken saved state
+  }
+  return null;
+}
+
 function defaultPresetName(n: string): string {
   let name = n;
   const dot = name.lastIndexOf(".");
@@ -126,11 +234,7 @@ async function decodeImageBytes(bytes: Uint8Array): Promise<RgbImage> {
     bytes[2] === 78 &&
     bytes[3] === 71;
   if (isPng) {
-    try {
-      return await decodePng(bytes);
-    } catch {
-      // fall through to browser decoder for interlaced / other pngs
-    }
+    return decodePng(bytes);
   }
   if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xd8) {
     return decodeJpeg(bytes);
@@ -166,25 +270,8 @@ async function decodeImageBytes(bytes: Uint8Array): Promise<RgbImage> {
 }
 
 async function loadPresets(): Promise<Preset[]> {
-  try {
-    const saved = localStorage.getItem(PRESET_STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0 && parsed[0]?.inner?.source) {
-        return parsed.map((p: any) => ({
-          inner: {
-            name: String(p.inner.name),
-            width: Number(p.inner.width),
-            height: Number(p.inner.height),
-            source_img: base64ToBytes(p.inner.source),
-          },
-          assignments: p.assignments as number[],
-        }));
-      }
-    }
-  } catch {
-    // ignore broken saved state
-  }
+  const stored = await loadStoredPresets();
+  if (stored) return stored;
   return Promise.all(
     PRESET_NAMES.map(async (name) => {
       const [srcBuf, assText] = await Promise.all([
@@ -572,10 +659,11 @@ export class ObamifyApp {
       frameCount,
       () => this.drawingId !== myId || this.mode !== "draw",
     );
+    const CHUNK_SWAPS = 65536;
     const step = () => {
       if (this.drawingId !== myId || this.mode !== "draw") return;
       try {
-        drawingSim.step();
+        drawingSim.advance(CHUNK_SWAPS);
       } catch (err) {
         this.showError(err instanceof Error ? err.message : String(err));
         return;
@@ -696,9 +784,38 @@ export class ObamifyApp {
     this.changeSim(this.presets[this.currentPreset], this.currentPreset);
   }
 
-  private saveState(): void {
+  private async saveState(): Promise<void> {
     try {
       localStorage.setItem(OBAMIFIED_STORAGE_KEY, String(this.hasObamifiedOnce));
+    } catch {
+      // IndexedDB still stores presets; flag is a minor preference.
+    }
+    const record = this.presets.map((p) => ({
+      inner: {
+        name: p.inner.name,
+        width: p.inner.width,
+        height: p.inner.height,
+        source_img: p.inner.source_img,
+      },
+      assignments: p.assignments,
+    }));
+    const db = await openStateDb();
+    if (db) {
+      try {
+        await idbPut(db, STATE_PRESETS_KEY, record);
+        db.close();
+        try {
+          localStorage.removeItem(PRESET_STORAGE_KEY);
+        } catch {
+          // ignore
+        }
+        return;
+      } catch (err) {
+        db.close();
+        console.warn("IndexedDB save failed, falling back to localStorage:", err);
+      }
+    }
+    try {
       localStorage.setItem(
         PRESET_STORAGE_KEY,
         JSON.stringify(
@@ -713,8 +830,10 @@ export class ObamifyApp {
           })),
         ),
       );
-    } catch {
-      // storage may be full or unavailable
+    } catch (err) {
+      const message = `failed to save presets: ${err instanceof Error ? err.message : String(err)}`;
+      console.error(message);
+      this.showError(message);
     }
   }
 
@@ -911,7 +1030,7 @@ export class ObamifyApp {
           this.changeSim(msg.preset, this.presets.length - 1);
           this.animate = true;
           this.hasObamifiedOnce = true;
-          this.saveState();
+          void this.saveState();
           this.hideProgressModal();
           this.updatePresetUi();
           break;
@@ -1010,7 +1129,7 @@ export class ObamifyApp {
     } else if (idx < this.currentPreset) {
       this.currentPreset -= 1;
     }
-    this.saveState();
+    void this.saveState();
     this.updatePresetUi();
   }
 

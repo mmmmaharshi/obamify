@@ -92,6 +92,9 @@ export class DrawingSimulation {
   private swapsPerGeneration: number;
   private colorSnapshot: SeedColor[] = [];
   private pixelDataSnapshot: PixelData[] = [];
+  private stepActive = false;
+  private stepIndex = 0;
+  private stepSwapsMade = 0;
 
   constructor(
     source: UnprocessedPreset,
@@ -172,28 +175,38 @@ export class DrawingSimulation {
     );
   }
 
-  step(): void {
-    const settings = this.settings;
-    const sidelen = settings.sidelen;
-    const sidelenU16 = sidelen;
-    const maxPos = sidelen - 1;
-    const prox = settings.proximity_importance;
+  private beginStep(): void {
     this.colorSnapshot = this.cloneColors();
     this.pixelDataSnapshot = this.getPixelData().map((p) => ({
       stroke_id: p.stroke_id,
       last_edited: p.last_edited,
     }));
+    this.stepIndex = 0;
+    this.stepSwapsMade = 0;
+    this.stepActive = true;
+  }
+
+  // Runs up to maxSwaps swaps of the current generation. Returns true when the
+  // generation is complete and progress has been sent. This lets the browser UI
+  // yield between chunks so drawing mode stays responsive.
+  advance(maxSwaps: number): boolean {
+    if (!this.stepActive) this.beginStep();
     const colors = this.colorSnapshot;
     const pixelData = this.pixelDataSnapshot;
+    const settings = this.settings;
+    const sidelen = settings.sidelen;
+    const sidelenU16 = sidelen;
+    const maxPos = sidelen - 1;
+    const prox = settings.proximity_importance;
     const srcX = this.srcX;
     const srcY = this.srcY;
     const h = this.h;
     const targetPixels = this.targetPixels;
     const weights = this.weights;
     const rng = this.rng;
-    let swapsMade = 0;
+    const end = Math.min(this.swapsPerGeneration, this.stepIndex + Math.max(1, maxSwaps));
 
-    for (let s = 0; s < this.swapsPerGeneration; s++) {
+    for (let s = this.stepIndex; s < end; s++) {
       const aposBig = rng.genRangeU64(0n, BigInt(this.n));
       const apos = Number(aposBig) & 0xffff;
       const ax = apos % sidelenU16;
@@ -252,24 +265,32 @@ export class DrawingSimulation {
         srcY[apos] = srcY[bpos];
         srcX[bpos] = tx;
         srcY[bpos] = ty;
-        const th = h[apos];
         h[apos] = bOnAH;
         h[bpos] = aOnBH;
-        void th;
-        swapsMade++;
+        this.stepSwapsMade++;
       }
     }
+    this.stepIndex = end;
+    if (this.stepIndex >= this.swapsPerGeneration) {
+      if (this.stepSwapsMade > 0) {
+        const assignments = new Array<number>(this.n);
+        for (let i = 0; i < this.n; i++) {
+          assignments[i] = srcY[i] * sidelen + srcX[i];
+        }
+        this.send({ type: "update_assignments", assignments });
+      }
+      if (this.isCancelled()) {
+        this.send({ type: "cancelled" });
+      }
+      this.stepActive = false;
+      return true;
+    }
+    return false;
+  }
 
-    if (swapsMade > 0) {
-      const assignments = new Array<number>(this.n);
-      for (let i = 0; i < this.n; i++) {
-        assignments[i] = srcY[i] * sidelen + srcX[i];
-      }
-      this.send({ type: "update_assignments", assignments });
-    }
-    if (this.isCancelled()) {
-      this.send({ type: "cancelled" });
-    }
+  step(): void {
+    this.beginStep();
+    this.advance(this.swapsPerGeneration);
   }
 
   run(): void {

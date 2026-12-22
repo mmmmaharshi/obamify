@@ -11,7 +11,7 @@ function parseRaw(raw: Uint8Array) {
   return { width, height, data: raw.subarray(8) };
 }
 
-for (const name of ["fix", "fix_prog", "fix_444", "fix_gray"]) {
+for (const name of ["fix", "fix_prog", "fix_444", "fix_gray", "fix_cmyk"]) {
   test(`pure-TS JPEG decoder matches zune-jpeg byte-for-byte: ${name}`, async () => {
     const [jpeg, raw] = await Promise.all([
       Bun.file(join(dir, `${name}.jpg`)).bytes(),

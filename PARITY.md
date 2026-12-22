@@ -6,8 +6,8 @@ following are verified directly against the source repo or a Rust reference impl
 | Area | Parity |
 |---|---|
 | PRNG (`frand` 0.10.1) | Exact 64-bit wrapping/hash behavior; fixed vectors tested. |
-| PNG decoding | Exact for non-interlaced 8/16-bit PNGs used by the repo and tests. |
-| JPEG decoding | Pure-TS vendored JPEG decoder with zune-jpeg-compatible integer IDCT, fancy chroma upsampling and YCbCr conversion. Byte-for-byte match on baseline 4:2:0, baseline 4:4:4, progressive and grayscale fixtures (`tests/jpeg.test.ts`). |
+| PNG decoding | Pure-TS decoder matches Rust `image` byte-for-byte for 1/2/4/8/16-bit, palette/grayscale/RGB/RGBA and Adam7 interlaced PNGs; rejects oversized/truncated files before allocation (`tests/png.test.ts`). |
+| JPEG decoding | Pure-TS vendored JPEG decoder with zune-jpeg-compatible integer IDCT, fancy chroma upsampling, YCbCr and CMYK conversion. Byte-for-byte match on baseline 4:2:0, baseline 4:4:4, progressive, grayscale and CMYK fixtures (`tests/jpeg.test.ts`). |
 | WebP decoding | Pure-TS deterministic decoder vendored from `@sdxc/webp` (MIT), no browser codec or WASM. Verified byte-for-byte against Rust `image-webp` for lossy, lossless and transparent fixtures in `tests/webp.test.ts` (plus Chromium app-path check in `bun run parity:browser`). |
 | Crop + Lanczos3 resize | Byte-for-byte match against `image` 0.25.6 (`tests/core.test.ts`). |
 | Genetic search | Same heuristic, RNG order, swaps, max-distance decay, and termination. Matches source-repo fixture reference hashes (`tests/source_parity.test.ts`). |
@@ -15,7 +15,7 @@ following are verified directly against the source repo or a Rust reference impl
 | Morph simulation | Same f32 arithmetic and update order; bit-exact source-repo fixture positions. |
 | NeuQuant palette / indices | Exact match against `color_quant` 1.1.0 (`tests/core.test.ts`). |
 | GIF encoder | Byte-for-byte match against `gif` 0.13.3 + `weezl` for the fixed test frame, including the weezl simple-node conversion behavior (`tests/gif.test.ts`). |
-| Drawing mode | Ported `drawing_process.rs` plus browser drawing UI; helpers and genetic step tested. |
+| Drawing mode | Ported `drawing_process.rs` plus browser drawing UI; generation work is chunked and yields to the browser between swap chunks, with equivalence to the synchronous step tested (`tests/drawing.test.ts`). |
 | Renderer | CPU JFA/shade reference matches WebGL2 hashes for synthetic and animated frames at simulation steps 0, 3, and 6 (`tests/render_parity.test.ts`, `tests/render_animation_parity.test.ts`, and `bun run parity:browser`). |
 
 ## Recorded user acceptance of permanent divergences
@@ -52,3 +52,6 @@ are recorded as accepted permanent differences by explicit user request.
   replaced by a pure-TS browser app with DOM UI and Web Workers. Command/message serialization and
   packaging differ while all ported algorithms and drawing mode match; the original source-repo
   fixtures verify algorithm behavior against the Rust implementation.
+- **Preset persistence**: presets are stored in IndexedDB with structured-clone typed arrays (no
+  base64 bloat), a localStorage fallback, and a visible error if both fail instead of silently
+  dropping saves. Verified by `bun run parity:browser`.

@@ -66,3 +66,57 @@ test("drawing genetic simulation emits valid assignment updates", async () => {
     expect(new Set(assignments).size).toBe(64);
   }
 });
+
+test("chunked drawing advance matches synchronous step", async () => {
+  const [target, weights] = await Promise.all([
+    readImage("assets/target256.png"),
+    readImage("assets/weights256.png"),
+  ]);
+  setDefaultAssets({ target, weights });
+  const source = {
+    name: "canvas",
+    width: 8,
+    height: 8,
+    source_img: new Uint8Array(8 * 8 * 3).map((_, i) => (i * 17) & 255),
+  };
+  const makeColors = () =>
+    Array.from({ length: DRAWING_CANVAS_SIZE * DRAWING_CANVAS_SIZE }, (_, i) => ({
+      rgba: [((i * 7) % 255) / 255, ((i * 13) % 255) / 255, ((i * 29) % 255) / 255, 1] as [
+        number,
+        number,
+        number,
+        number,
+      ],
+    }));
+  const settings = defaultGenerationSettings("id", "canvas");
+  settings.sidelen = 8;
+  const pixelData = initPixelData(0);
+  let syncAssignments: number[] | null = null;
+  const syncSim = new DrawingSimulation(
+    source,
+    settings,
+    (msg) => {
+      if (msg.type === "update_assignments") syncAssignments = msg.assignments;
+    },
+    () => makeColors(),
+    () => pixelData,
+    0,
+    () => false,
+  );
+  syncSim.step();
+  let chunkAssignments: number[] | null = null;
+  const chunkSim = new DrawingSimulation(
+    source,
+    settings,
+    (msg) => {
+      if (msg.type === "update_assignments") chunkAssignments = msg.assignments;
+    },
+    () => makeColors(),
+    () => pixelData,
+    0,
+    () => false,
+  );
+  let done = false;
+  while (!done) done = chunkSim.advance(127);
+  expect(chunkAssignments).toEqual(syncAssignments);
+});
