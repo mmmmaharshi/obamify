@@ -1,262 +1,279 @@
 <!DOCTYPE html>
 <html>
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
-
-<!-- Disable zooming: -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-
 <head>
     <title>obamify</title>
-
-    <meta name="description" content="revolutionary new technology that turns any image into obama">
+    <meta name="description" content="revolutionary new technology that turns any image into modi">
     <meta name="keywords" content="image processing, image morphing, optimal transport, meme generator">
     <meta name="author" content="Spu7Nix">
     <meta name="robots" content="index, follow">
-
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://obamify.com/">
     <meta property="og:title" content="obamify">
-    <meta property="og:description" content="revolutionary new technology that turns any image into obama">
+    <meta property="og:description" content="revolutionary new technology that turns any image into modi">
     <meta property="og:image" content="https://obamify.com/assets/android-chrome-512x512.png">
     <meta property="og:image:width" content="512">
     <meta property="og:image:height" content="512">
     <meta property="og:site_name" content="obamify">
-
     <meta property="twitter:card" content="summary_large_image">
     <meta property="twitter:url" content="https://obamify.com/">
     <meta property="twitter:title" content="obamify">
-    <meta property="twitter:description" content="revolutionary new technology that turns any image into obama">
+    <meta property="twitter:description" content="revolutionary new technology that turns any image into modi">
     <meta property="twitter:image" content="https://obamify.com/assets/android-chrome-512x512.png">
-
     <meta name="application-name" content="obamify">
     <meta name="format-detection" content="telephone=no">
-
-    <!-- config for our rust wasm binary. go to https://trunkrs.dev/assets/#rust for more customization -->
-    <link data-trunk rel="rust" data-wasm-opt="4" data-integrity="none" />
-    <!-- this is the base url relative to which other urls will be constructed. trunk will insert this from the public-url option -->
-    <base data-trunk-public-url />
-
-    <link data-trunk rel="icon" href="assets/favicon.ico" data-integrity="none">
-
-    <link data-trunk rel="copy-file" href="assets/sw.js" data-integrity="none" />
-    <link data-trunk rel="copy-file" href="assets/manifest.json" />
-    <link data-trunk rel="copy-file" href="assets/android-chrome-192x192.png" data-target-path="assets"
-        data-integrity="none" />
-    <link data-trunk rel="copy-file" href="assets/android-chrome-512x512.png" data-target-path="assets"
-        data-integrity="none" />
-    <link data-trunk rel="copy-file" href="assets/apple-touch-icon.png" data-target-path="assets"
-        data-integrity="none" />
-    <link data-trunk rel="copy-file" href="assets/pfp_transparent.png" data-target-path="assets"
-        data-integrity="none" />
-    <link data-trunk rel="copy-file" href="assets/github-mark-white.svg" data-target-path="assets"
-        data-integrity="none" />
-    <link data-trunk rel="copy-file" href="assets/shirt.webp" data-target-path="assets"
-        data-integrity="none" />
-    <link data-trunk rel="copy-file" href="worker.js" data-integrity="none" />
-
-
-    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="assets/favicon.ico">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+    <link rel="manifest" href="manifest.json">
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="white">
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#404040">
-
     <style>
-        html {
-            /* Remove touch delay: */
-            touch-action: manipulation;
-        }
-
+        html { touch-action: manipulation; }
+        :root { color-scheme: light dark; }
+        html, body { overflow: hidden; margin: 0 !important; padding: 0 !important; height: 100%; width: 100%; }
         body {
-            /* Light mode background color for what is not covered by the egui canvas,
-            or where the egui canvas is translucent. */
             background: #909090;
-        }
-
-        @media (prefers-color-scheme: dark) {
-            body {
-                /* Dark mode background color for what is not covered by the egui canvas,
-                or where the egui canvas is translucent. */
-                background: #404040;
-            }
-        }
-
-        /* Allow canvas to fill entire web page: */
-        html,
-        body {
-            overflow: hidden;
-            margin: 0 !important;
-            padding: 0 !important;
-            height: 100%;
-            width: 100%;
-        }
-
-        /* Make canvas fill entire document: */
-        canvas {
-            margin-right: auto;
-            margin-left: auto;
-            display: block;
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            /* Limit canvas size for WebGL compatibility (max 4096x4096) */
-            max-width: 4096px;
-            max-height: 4096px;
-        }
-
-        .centered {
-            margin-right: auto;
-            margin-left: auto;
-            display: block;
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            color: #f0f0f0;
-            font-size: 24px;
-            font-family: Ubuntu-Light, Helvetica, sans-serif;
-            text-align: center;
-        }
-
-        #rfd-output {
-            font-weight: bold;
-            padding-bottom: 10px;
-            padding-top: 10px;
-        }
-
-        #rfd-input {
-            font-weight: bold;
-            padding-bottom: 10px;
-            padding-top: 10px;
-        }
-
-        #rfd-card {
-            font-family: Arial, Helvetica, sans-serif;
-            border: white 1px solid;
-            border-radius: 10px;
-        }
-
-        /* ---------------------------------------------- */
-        /* Loading animation from https://loading.io/css/ */
-        .lds-dual-ring {
-            display: inline-block;
-            width: 24px;
-            height: 24px;
-        }
-
-        .lds-dual-ring:after {
-            content: " ";
-            display: block;
-            width: 24px;
-            height: 24px;
-            margin: 0px;
-            border-radius: 50%;
-            border: 3px solid #fff;
-            border-color: #fff transparent #fff transparent;
-            animation: lds-dual-ring 1.2s linear infinite;
-        }
-
-        @keyframes lds-dual-ring {
-            0% {
-                transform: rotate(0deg);
-            }
-
-            100% {
-                transform: rotate(360deg);
-            }
-        }
-
-        /* Bottom-left corner icons */
-        .bottom-left-icons {
-            position: fixed;
-            bottom: 20px;
-            left: 20px;
+            color: #111;
+            font-family: Ubuntu, "Segoe UI", Helvetica, Arial, sans-serif;
+            font-size: 14px;
             display: flex;
             flex-direction: column;
-            gap: 12px;
-            z-index: 1000;
         }
-
-        .icon-link {
+        @media (prefers-color-scheme: dark) {
+            body { background: #404040; color: #eee; }
+            .panel, .modal-card, .menu { background: #2a2a2a; color: #eee; }
+            button, select, input[type=text], input[type=range] { color: #eee; }
+            button, select, input[type=text] { background: #444; border-color: #666; }
+        }
+        #topbar {
             position: relative;
+            z-index: 20;
+            background: rgba(34, 34, 34, 0.92);
+            color: #eee;
+            padding: 8px 10px;
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
-            justify-content: center;
-            width: 48px;
-            height: 48px;
-            background-color: rgba(0, 0, 0, 1.0);
-            border-radius: 8px;
-            transition: all 0.2s ease;
-            text-decoration: none;
-            overflow: visible;
+            gap: 6px;
+            font-size: 13px;
         }
-
-        .icon-link:hover {
-            transform: scale(1.1);
-            background-color: rgba(0, 0, 0, 1.0);
+        #topbar button, #topbar select, .panel button, .panel select, .panel input[type=text] {
+            background: #444;
+            color: #eee;
+            border: 1px solid #666;
+            border-radius: 4px;
+            padding: 5px 9px;
+            font: inherit;
+            cursor: pointer;
         }
-
-        .icon-link img {
-            width: 32px;
-            height: 32px;
-            border-radius: 6px;
+        #topbar button:hover, .panel button:hover { background: #555; }
+        #topbar button:disabled { opacity: 0.45; cursor: default; }
+        #topbar label { display: inline-flex; align-items: center; gap: 4px; }
+        .speed-group { display: inline-flex; gap: 2px; }
+        .speed-btn { padding: 5px 6px !important; min-width: 32px; }
+        .speed-btn.active { background: #3d6a95 !important; border-color: #8fc4f5 !important; }
+        .glow { animation: glow 1.5s ease-in-out infinite alternate; }
+        @keyframes glow {
+            from { box-shadow: 0 0 2px #1e78c8; border-color: #1e78c8; }
+            to { box-shadow: 0 0 10px #b4f5ff; border-color: #b4f5ff; }
         }
-
-        .icon-text {
+        #stage { position: relative; flex: 1; min-height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+        #the_canvas_id {
+            display: block;
+            max-width: 100%;
+            max-height: 100%;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            image-rendering: auto;
+        }
+        .dropdown { position: relative; display: inline-block; }
+        .menu {
             position: absolute;
-            left: 100%;
-            bottom: 0;
-            background-color: rgba(0, 0, 0, 0.9);
-            color: white;
-            padding: 8px 8px;
-            padding-left: 8px;
-            border-radius: 0 8px 8px 0;
-            font-family: Fira Code, monospace, sans-serif;
-            font-size: 10px;
-            white-space: nowrap;
-            margin-left: 0px;
-            opacity: 0;
-            transform: translateX(-10px);
-            transition: all 0.3s ease;
-            pointer-events: none;
-            z-index: 10;
+            top: 100%;
+            left: 0;
+            min-width: 230px;
+            background: #2b2b2b;
+            border: 1px solid #666;
+            border-radius: 4px;
+            padding: 4px;
+            z-index: 50;
+            max-height: 60vh;
+            overflow: auto;
         }
-
-        .bottom-left-icons:hover .icon-text {
-            padding-left: 18px;
-            opacity: 1;
-            transform: translateX(0);
+        .menu-row { display: flex; gap: 4px; margin-bottom: 2px; }
+        .menu-row .preset-btn { flex: 1; text-align: left; }
+        .menu-row .del-btn { padding: 4px 8px; }
+        .preset-btn.selected { background: #3d6a95; }
+        .sep { width: 1px; align-self: stretch; background: #666; margin: 0 4px; }
+        .centered {
+            margin-right: auto; margin-left: auto; display: block; position: absolute;
+            top: 50%; left: 50%; transform: translate(-50%, -50%);
+            color: #f0f0f0; font-size: 24px; font-family: Ubuntu-Light, Helvetica, sans-serif;
+            text-align: center; z-index: 30;
         }
-
-        .bottom-left-icons:hover .icon-link {
-            border-radius: 12px 12px 0 12px;
+        .lds-dual-ring { display: inline-block; width: 24px; height: 24px; }
+        .lds-dual-ring:after {
+            content: " "; display: block; width: 24px; height: 24px; margin: 0px;
+            border-radius: 50%; border: 3px solid #fff; border-color: #fff transparent #fff transparent;
+            animation: lds-dual-ring 1.2s linear infinite;
         }
-
-        .error {
-            padding-top: 10px;
-            font-size: small;
-            opacity: 0.6;
+        @keyframes lds-dual-ring { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .bottom-left-icons {
+            position: fixed; bottom: 20px; left: 20px; display: flex; flex-direction: column;
+            gap: 12px; z-index: 1000;
         }
-
+        .icon-link {
+            position: relative; display: flex; align-items: center; justify-content: center;
+            width: 48px; height: 48px; background-color: rgba(0, 0, 0, 1.0);
+            border-radius: 8px; transition: all 0.2s ease; text-decoration: none; overflow: visible;
+        }
+        .icon-link:hover { transform: scale(1.1); }
+        .icon-link img { width: 32px; height: 32px; border-radius: 6px; }
+        .icon-text {
+            position: absolute; left: 100%; bottom: 0; background-color: rgba(0, 0, 0, 0.9);
+            color: white; padding: 8px; border-radius: 0 8px 8px 0; font-family: "Fira Code", monospace, sans-serif;
+            font-size: 10px; white-space: nowrap; opacity: 0; transform: translateX(-10px);
+            transition: all 0.3s ease; pointer-events: none; z-index: 10;
+        }
+        .bottom-left-icons:hover .icon-text { padding-left: 18px; opacity: 1; transform: translateX(0); }
+        .error { padding-top: 10px; font-size: small; opacity: 0.6; }
+        .modal {
+            position: fixed; inset: 0; z-index: 200; display: flex; align-items: center;
+            justify-content: center; background: rgba(0, 0, 0, 0.35);
+        }
+        .modal[hidden], [hidden] { display: none !important; }
+        .modal-card {
+            background: #2a2a2a; color: #eee; border: 1px solid #666; border-radius: 8px;
+            padding: 16px; max-width: 92vw; max-height: 90vh; overflow: auto;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+        }
+        .progress-card {
+            background: #2a2a2a; color: #eee; border: 1px solid #666; border-radius: 8px;
+            padding: 16px; min-width: min(400px, 90vw); text-align: center;
+        }
+        .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+        .row.center { justify-content: center; }
+        .crop-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+        .crop-col canvas { image-rendering: auto; border-radius: 4px; }
+        .slider-row { display: flex; align-items: center; gap: 6px; width: 220px; }
+        .slider-row span { width: 50px; font-size: 12px; text-align: right; }
+        .slider-row input { flex: 1; }
+        details { margin: 8px 0; }
+        summary { cursor: pointer; }
+        textarea { display: none; }
+        progress { width: 100%; height: 16px; }
+        .small { font-size: 12px; opacity: 0.8; }
     </style>
 </head>
-
 <body>
-    <!-- The WASM code will resize the canvas dynamically -->
-    <!-- the id is hardcoded in main.rs . so, make sure both match. -->
-    <canvas id="the_canvas_id"></canvas>
-
-    <!-- the loading spinner will be removed in main.rs -->
-    <div class="centered" id="loading_text">
-        <noscript>You need javascript to use this website</noscript>
-        <p style="font-size:16px">
-            Loading…
-        </p>
-        <div class="lds-dual-ring"></div>
+    <div id="topbar">
+        <div id="transform-controls" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+            <button id="play-btn">play transformation</button>
+            <button id="pause-btn">pause transformation</button>
+            <span class="speed-group" role="group" aria-label="transformation speed">
+                <button class="speed-btn" data-speed="1" title="normal speed">1×</button>
+                <button class="speed-btn" data-speed="2" title="2x speed">2×</button>
+                <button class="speed-btn" data-speed="4" title="4x speed">4×</button>
+                <button class="speed-btn" data-speed="8" title="8x speed">8×</button>
+            </span>
+            <label><input type="checkbox" id="reverse-check"> reverse</label>
+            <button id="save-gif-btn">save gif</button>
+            <span class="sep"></span>
+            <label for="preset-selected">choose preset:</label>
+            <div class="dropdown">
+                <button id="preset-selected"></button>
+                <div id="preset-menu" class="menu" hidden></div>
+            </div>
+            <button id="new-image-btn">obamify new image</button>
+        </div>
+    </div>
+    </div>
+    <div id="stage">
+        <canvas id="the_canvas_id"></canvas>
+        <div class="centered" id="loading_text">
+            <noscript>You need javascript to use this website</noscript>
+            <p style="font-size:16px">Loading…</p>
+            <div class="lds-dual-ring"></div>
+        </div>
     </div>
 
-    <!-- Bottom-left corner icons -->
+    <div id="settings-modal" class="modal" hidden>
+        <div class="modal-card panel" id="settings-card">
+            <div class="row">
+                <label for="settings-name">name:</label>
+                <input type="text" id="settings-name" style="flex:1;min-width:150px;">
+            </div>
+            <hr>
+            <div class="row" id="crop-row" style="justify-content:center;">
+                <div class="crop-col">
+                    <canvas id="source-preview" width="128" height="128"></canvas>
+                    <button id="change-source-btn">change source image</button>
+                    <div class="slider-row"><span>zoom</span><input type="range" id="source-scale" min="1" max="5" step="0.01" value="1"></div>
+                    <div class="slider-row"><span>x-off.</span><input type="range" id="source-x" min="-1" max="1" step="0.01" value="0"></div>
+                    <div class="slider-row"><span>y-off.</span><input type="range" id="source-y" min="-1" max="1" step="0.01" value="0"></div>
+                </div>
+                <div class="crop-col" id="overlap-col">
+                    <canvas id="overlap-preview" width="64" height="64"></canvas>
+                    <img src="assets/arrow-right.svg" alt="" style="max-width:50px;max-height:50px;">
+                </div>
+                <div class="crop-col">
+                    <canvas id="target-preview" width="128" height="128"></canvas>
+                    <button id="change-target-btn">change target image</button>
+                    <div class="slider-row"><span>zoom</span><input type="range" id="target-scale" min="1" max="5" step="0.01" value="1"></div>
+                    <div class="slider-row"><span>x-off.</span><input type="range" id="target-x" min="-1" max="1" step="0.01" value="0"></div>
+                    <div class="slider-row"><span>y-off.</span><input type="range" id="target-y" min="-1" max="1" step="0.01" value="0"></div>
+                </div>
+            </div>
+            <hr>
+            <details id="advanced">
+                <summary>advanced settings</summary>
+                <div class="row"><label for="resolution-slider" style="min-width:150px">resolution</label><input type="range" id="resolution-slider" min="64" max="256" step="1" value="128"><span id="resolution-value">128</span></div>
+                <div class="row"><label for="proximity-slider" style="min-width:150px">proximity importance</label><input type="range" id="proximity-slider" min="0" max="50" step="1" value="13"><span id="proximity-value">13</span></div>
+                <div class="row"><label for="algorithm-select">algorithm</label>
+                    <select id="algorithm-select">
+                        <option value="genetic">fast algorithm</option>
+                        <option value="optimal">optimal algorithm</option>
+                    </select>
+                </div>
+            </details>
+            <hr>
+            <div class="row">
+                <button id="start-btn"><strong>start!</strong></button>
+                <button id="cancel-settings-btn">cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="progress-modal" class="modal" hidden>
+        <div class="progress-card">
+            <div id="progress-label">preparing...</div>
+            <div id="progress-error" class="error" hidden></div>
+            <progress id="progress-bar" max="1" value="0"></progress>
+            <div class="row center">
+                <button id="cancel-job-btn">cancel</button>
+                <button id="close-progress-error-btn" hidden>close</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="gif-modal" class="modal" hidden>
+        <div class="modal-card" style="text-align:center;">
+            <div id="gif-status-text">recording gif...</div>
+            <div id="gif-actions" class="row center"></div>
+        </div>
+    </div>
+
+    <div id="error-modal" class="modal" hidden>
+        <div class="modal-card">
+            <div id="error-text"></div>
+            <div class="row center"><button id="error-close-btn">close</button></div>
+        </div>
+    </div>
+
+    <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp" hidden>
+
     <div class="bottom-left-icons">
         <a href="https://github.com/Spu7Nix/obamify" class="icon-link" target="_blank" rel="noopener noreferrer">
             <img src="assets/github-mark-white.svg" alt="source code" />
@@ -268,152 +285,57 @@
         </a>
     </div>
 
-    
-    <!--Register Service Worker. this will cache the wasm / js scripts for offline use (for PWA functionality). -->
-    <!-- Force refresh (Ctrl + F5) to load the latest files instead of cached files  -->
+    <!--Register Service Worker. this will cache the js scripts for offline use (for PWA functionality). -->
     <script>
-        // We disable caching during development so that we always view the latest version.
         if ('serviceWorker' in navigator && window.location.hash !== "#dev") {
             window.addEventListener('load', function () {
                 navigator.serviceWorker.register('sw.js');
             });
         }
-
         function addShareButton() {
             const downloadLink = document.getElementById('rfd-output');
-            if (!downloadLink) {
-                return;
-            }
-
+            if (!downloadLink) return;
             const parent = downloadLink.parentElement;
-            if (parent.querySelector('.share-button')) {
-                return;
-            }
-
-            // remove the "Ok" button, keep only "Cancel" button
+            if (parent.querySelector('.share-button')) return;
             const rfdButtons = parent.querySelectorAll('.rfd-button');
-            if (rfdButtons.length >= 2) {
-                rfdButtons[0].remove();
-            }
-
-            if (!navigator.share) {
-                return;
-            }
-
+            if (rfdButtons.length >= 2) rfdButtons[0].remove();
+            if (!navigator.share) return;
             const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
                 (navigator.maxTouchPoints && navigator.maxTouchPoints > 2);
-
-            if (!isMobile) {
-                return;
-            }
-
+            if (!isMobile) return;
             const blobUrl = downloadLink.href;
             const fileName = downloadLink.download || 'recording.gif';
-
             const container = document.createElement('div');
-            container.style.cssText = `
-                display: flex;
-                flex-direction: column;
-                gap: 10px;
-                align-items: center;
-                font-weight: bold;
-                padding-bottom: 10px;
-                padding-top: 10px;
-            `;
-
+            container.style.cssText = `display:flex;flex-direction:column;gap:10px;align-items:center;font-weight:bold;padding:8px 0;`;
             const shareButton = document.createElement('button');
             shareButton.className = 'share-button';
             shareButton.textContent = 'save/share';
-            shareButton.style.cssText = `
-                padding: 12px 24px;
-                background-color: #007bff;
-                color: white;
-                border: none;
-                border-radius: 5px;
-                cursor: pointer;
-                font-weight: bold;
-                font-size: 16px;
-                touch-action: manipulation;
-                -webkit-tap-highlight-color: transparent;
-                width: 100%;
-                max-width: 300px;
-            `;
-
+            shareButton.style.cssText = `padding:12px 24px;background-color:#007bff;color:white;border:none;border-radius:5px;cursor:pointer;font-weight:bold;font-size:16px;width:100%;max-width:300px;`;
             shareButton.addEventListener('click', async function (e) {
-                e.preventDefault();
-                e.stopPropagation();
-
+                e.preventDefault(); e.stopPropagation();
                 try {
                     const response = await fetch(blobUrl);
                     const blob = await response.blob();
                     const file = new File([blob], fileName, { type: 'image/gif' });
-
-                    if (navigator.canShare && !navigator.canShare({ files: [file] })) {
-                        throw new Error('File sharing not supported');
-                    }
-
-                    await navigator.share({
-                        files: [file],
-                        title: 'obamification',
-                        text: 'made with https://obamify.com'
-                    });
+                    if (navigator.canShare && !navigator.canShare({ files: [file] })) throw new Error('File sharing not supported');
+                    await navigator.share({ files: [file], title: 'obamification', text: 'made with https://obamify.com' });
                 } catch (error) {
                     if (error.name !== 'AbortError') {
                         console.error('Error sharing:', error);
-                        // Fall back to showing the download link
                         alert('Could not share file: ' + error.message + '\nTry using the download link instead.');
-                    } else {
-                        console.log('Share cancelled by user');
                     }
                 }
             });
-
-            // Style the download link as a secondary button
-            downloadLink.style.cssText = `
-                padding: 10px 20px;
-                background-color: transparent;
-                color: white;
-                border: 1px solid white;
-                border-radius: 5px;
-                cursor: pointer;
-                font-weight: normal;
-                font-size: 14px;
-                text-decoration: none;
-                display: inline-block;
-                touch-action: manipulation;
-            `;
+            downloadLink.style.cssText = `padding:10px 20px;background-color:transparent;color:white;border:1px solid white;border-radius:5px;cursor:pointer;font-weight:normal;font-size:14px;text-decoration:none;display:inline-block;`;
             downloadLink.textContent = 'or download file';
-
-            // Wrap everything in the container
             parent.insertBefore(container, downloadLink);
             container.appendChild(shareButton);
             container.appendChild(downloadLink);
         }
-
-        const observer = new MutationObserver(function (mutations) {
-            mutations.forEach(function (mutation) {
-                if (mutation.addedNodes.length) {
-                    addShareButton();
-                }
-            });
-        });
-
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', function () {
-                observer.observe(document.body, {
-                    childList: true,
-                    subtree: true
-                });
-            });
-        } else {
-            observer.observe(document.body, {
-                childList: true,
-                subtree: true
-            });
-        }
+        const observer = new MutationObserver(function () { addShareButton(); });
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => observer.observe(document.body, { childList: true, subtree: true }));
+        else observer.observe(document.body, { childList: true, subtree: true });
     </script>
+    <script type="module" src="./src/main.ts"></script>
 </body>
-
 </html>
-
-<!-- Powered by egui: https://github.com/emilk/egui/ -->
