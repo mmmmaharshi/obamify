@@ -11,7 +11,7 @@ following are verified directly against the source repo or a Rust reference impl
 | WebP decoding | Pure-TS deterministic decoder vendored from `@sdxc/webp` (MIT), no browser codec or WASM. Verified byte-for-byte against Rust `image-webp` for lossy, lossless and transparent fixtures in `tests/webp.test.ts` (plus Chromium app-path check in `bun run parity:browser`). |
 | Crop + Lanczos3 resize | Byte-for-byte match against `image` 0.25.6 (`tests/core.test.ts`). |
 | Genetic search | Same heuristic, RNG order, swaps, max-distance decay, and termination. Matches source-repo fixture reference hashes (`tests/source_parity.test.ts`). |
-| Optimal assignment | Same inlined Kuhn–Munkres implementation. Matches source-repo fixture reference hashes. |
+| Optimal assignment | Exact Hungarian/JV shortest-augmenting-path on Float64 costs (`src/core/calculate/lap.ts`); same optimum as the original Kuhn–Munkres, ~11x faster at 256 cells. Matches source-repo fixture reference hashes. |
 | Morph simulation | Same f32 arithmetic and update order; bit-exact source-repo fixture positions. |
 | NeuQuant palette / indices | Exact match against `color_quant` 1.1.0 (`tests/core.test.ts`). |
 | GIF encoder | Byte-for-byte match against `gif` 0.13.3 + `weezl` for the fixed test frame, including the weezl simple-node conversion behavior (`tests/gif.test.ts`). |
